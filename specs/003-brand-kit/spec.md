@@ -48,8 +48,8 @@ página y comprobar que el formulario muestra exactamente lo guardado.
 6. **Given** cambios sin guardar, **When** cierro el formulario, **Then** se me pide confirmar que
    descarto los cambios; si confirmo, el brand kit guardado no cambia.
 7. **Given** el formulario abierto, **When** pulso teclas que son atajos de la oficina (`Space`,
-   `Esc` fuera de un diálogo de confirmación, `1`–`9`, `Tab`), **Then** escriben o navegan dentro del
-   formulario y no actúan sobre la oficina.
+   `1`–`9`, `Tab`), **Then** escriben o navegan dentro del formulario y no actúan sobre la oficina; y
+   `Esc` cierra el formulario (FR-030) sin deseleccionar al agente.
 
 ---
 
@@ -112,10 +112,10 @@ respeta la marca. Depende de US1 y US2 para poder completarse.
 5. **Given** un brand kit completo, **When** borro un campo obligatorio y guardo, **Then** el aviso
    vuelve a aparecer.
 6. **Given** que la aplicación no puede leer el brand kit guardado (servidor no disponible), **When**
-   abro la oficina, **Then** el aviso indica que no se pudo cargar el brand kit, ofrece "Reintentar" y la
-   generación se trata como bloqueada.
+   abro la oficina, **Then** el aviso indica que no se pudo cargar el brand kit, ofrece "Reintentar" (sin
+   lista de lo que falta, porque no se conoce) y la generación se trata como bloqueada.
 7. **Given** un brand kit incompleto, **When** cualquier parte de la aplicación pide generar contenido
-   para un agente (en features posteriores), **Then** la petición se rechaza con el motivo "brand kit
+   para un agente (tareas de la 004–005 o el plan semanal de la 006), **Then** la petición se rechaza con el motivo "brand kit
    incompleto" y la lista de lo que falta, sin llegar a la IA.
 
 ---
@@ -169,7 +169,8 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
    `brand-kit-AAAA-MM-DD.json` con el brand kit guardado completo (incluidas las redes desactivadas).
 2. **Given** cambios sin guardar en el formulario, **When** pulso "Exportar JSON", **Then** se exporta
    el brand kit guardado y se me indica que los cambios sin guardar no están incluidos.
-3. **Given** un archivo exportado, **When** lo importo y confirmo que sustituye el brand kit actual,
+3. **Given** un archivo exportado, **When** lo importo y confirmo que sustituye el brand kit actual
+   (la confirmación avisa si hay cambios sin guardar en el formulario que se descartarán),
    **Then** el brand kit guardado queda idéntico al exportado, el formulario lo muestra y el aviso de
    bloqueo se actualiza según su completitud.
 4. **Given** un archivo que no es JSON, no es un brand kit, es de una versión de formato desconocida o
@@ -188,11 +189,19 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
   se crea ningún brand kit de ejemplo.
 - **Espacios**: los textos se guardan sin espacios al principio ni al final; un campo que solo tiene
   espacios cuenta como vacío. Los elementos vacíos de una lista se descartan al guardar.
-- **Duplicados**: pilares, CTAs, palabras prohibidas, ejemplos, links e idiomas repetidos
-  (comparando sin distinguir mayúsculas ni espacios extremos) se rechazan señalando el repetido.
-- **Palabras prohibidas dentro del propio brand kit**: si una palabra prohibida aparece en un pilar,
-  CTA o ejemplo "sí", se muestra una advertencia junto a ese campo, pero no impide guardar (el ejemplo
-  "no" puede contenerla a propósito).
+- **Vacío = ausente**: un campo de texto vacío, una frecuencia sin número o una lista sin elementos
+  significan "aún no relleno"; se pueden guardar y solo cuentan para la completitud. Un valor presente
+  pero no válido (p. ej. frecuencia `0`, `2.5` o un handle con espacios) es un error de guardado, también
+  en redes desactivadas.
+- **Duplicados**: pilares, CTAs, palabras prohibidas, ejemplos e idiomas repetidos (comparando sin
+  distinguir mayúsculas ni espacios extremos) se rechazan señalando el repetido; los links se comparan
+  por su dirección exacta tras recortar espacios, sin distinguir mayúsculas solo en el esquema y el
+  dominio (`HTTPS://Ejemplo.com/Oferta` repite `https://ejemplo.com/Oferta`, pero no
+  `https://ejemplo.com/oferta`).
+- **Palabras prohibidas dentro del propio brand kit**: si una palabra prohibida aparece (como palabra
+  o frase completa, sin distinguir mayúsculas) en un pilar, CTA o ejemplo "sí", se muestra una
+  advertencia junto a ese campo, pero no impide guardar (el ejemplo "no" puede contenerla a propósito).
+  En el contexto de los agentes, la prohibición prevalece sobre CTAs y ejemplos (FR-019).
 - **Límites**: un texto que supera su longitud máxima o una lista que supera su número máximo de
   elementos (FR-006) se rechaza al guardar; el formulario muestra el contador de caracteres y no deja
   añadir más elementos de los permitidos.
@@ -200,8 +209,9 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
   con perfil completo).
 - **Red activa con perfil a medias**: cuenta como incompleta; la lista de lo que falta nombra la red y
   el campo.
-- **Handle**: se normaliza con un único `@` inicial; se rechaza si tiene espacios, caracteres no
-  permitidos o supera la longitud de esa red (FR-010).
+- **Handle**: se normaliza con un único `@` inicial (`marca` y `@marca` → `@marca`); se rechaza si
+  tiene más de un `@` inicial (`@@marca`), espacios, caracteres no permitidos, ninguna letra ni dígito
+  (`@.`, `@_`) o supera la longitud de esa red (FR-010).
 - **Fallo al guardar** (servidor caído o error): el formulario conserva lo escrito, muestra "No se pudo
   guardar" con "Reintentar" y el brand kit guardado y el aviso no cambian.
 - **Dos pestañas abiertas**: gana el último guardado; la otra pestaña muestra el brand kit nuevo la
@@ -223,12 +233,14 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
   marca: nicho, audiencia, voz y tono (descripción, ejemplos "sí" y ejemplos "no"), pilares de
   contenido, CTAs, palabras prohibidas, links (dirección web y etiqueta opcional) e idiomas.
 - **FR-002**: Los idiomas MUST elegirse de un catálogo cerrado (español, inglés, portugués, francés,
-  alemán, italiano); el orden importa y el primero es el idioma principal.
+  alemán, italiano); el orden importa y el primero es el idioma principal, el que usan los agentes por
+  defecto cuando una pieza no pide otro de la lista.
 - **FR-003**: Las listas (ejemplos, pilares, CTAs, palabras prohibidas, links, idiomas) MUST conservar
   el orden en que el usuario las deja y permitir añadir, quitar y reordenar elementos.
 - **FR-004**: Los textos MUST guardarse recortados (sin espacios extremos); los elementos vacíos de las
   listas se descartan al guardar.
-- **FR-005**: Los links MUST ser direcciones web absolutas `http` o `https`.
+- **FR-005**: Los links MUST ser direcciones web absolutas `http` o `https` con dominio; se guardan
+  tal como se escribieron (recortadas).
 - **FR-006**: El sistema MUST aplicar estos límites, rechazando el guardado si se superan:
 
   | Campo | Longitud por elemento | Nº de elementos |
@@ -262,6 +274,7 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
 - **FR-010**: El handle MUST guardarse con un único `@` inicial seguido de 1 a N caracteres entre
   letras sin acentos, dígitos, `_` y `.`, donde N es 30 para Instagram, 24 para TikTok, 30 para
   YouTube, 100 para LinkedIn y 15 para X; en LinkedIn también se admite `-`. En X no se admite `.`.
+  El handle MUST contener al menos una letra o un dígito y se normaliza según los casos límite.
 - **FR-011**: Los formatos preferidos MUST elegirse entre los que existen en cada red:
 
   | Red | Formatos |
@@ -272,8 +285,13 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
   | LinkedIn | Post, Carrusel, Video |
   | X | Post, Hilo, Video |
 
-  Los identificadores de formato son los de la feature 004 (`reel`, `carousel`, `story`, `post`,
-  `short`, `video`, `thread`).
+  Los identificadores de red (`instagram`, `tiktok`, `youtube`, `linkedin`, `x`) y de formato (`reel`,
+  `carousel`, `story`, `post`, `short`, `video`, `thread`) son los de la feature 004. Los formatos
+  preferidos son una preferencia que orienta a los agentes y al plan semanal, no una restricción: una
+  tarea podrá usar cualquier formato que exista en su red.
+- **FR-011a**: La frecuencia deseada MUST entenderse como un objetivo de publicaciones por red y por
+  semana natural (lunes a domingo, hora local); cómo se descuentan las piezas para el plan y el
+  calendario lo fijarán la 006 y la 007.
 - **FR-012**: Cada red MUST identificarse en la interfaz con su nombre y un color propio de la
   aplicación, sin logos oficiales (constitución, principio VIII).
 
@@ -286,14 +304,21 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
 - **FR-014**: La regla de completitud MUST devolver, además del resultado, la lista ordenada de lo que
   falta (en el orden del formulario, nombrando la red cuando el hueco es de un perfil), y MUST ser la
   misma en la interfaz y en el servidor.
-- **FR-015**: Mientras el brand kit no esté completo (o no se haya podido cargar), la oficina MUST
-  mostrar un aviso persistente "Generación bloqueada: completa el brand kit" con la lista de lo que
-  falta y un botón "Completar brand kit" que abre el formulario con el foco en el primer hueco. El aviso
-  MUST desaparecer en cuanto se guarda un brand kit completo, sin recargar.
-- **FR-016**: Toda petición de generación de contenido (features 004–005) MUST pasar por la regla de
+- **FR-015**: El estado del brand kit en la interfaz MUST ser uno de: **cargando**, **no existe**
+  (primera ejecución), **incompleto**, **completo**, **no válido** (lo guardado no pasa la validación) o
+  **error de lectura**. En todos salvo **completo**, la oficina MUST mostrar un aviso persistente
+  "Generación bloqueada" con el motivo: en **no existe** e **incompleto**, la lista de lo que falta y un
+  botón "Completar brand kit" que abre el formulario con el foco en el primer hueco; en **no válido**,
+  los errores y la opción de corregirlo en el formulario o sustituirlo con un import válido; en **error
+  de lectura**, "Reintentar"; en **cargando**, un indicador sin acciones. El aviso MUST desaparecer en
+  cuanto se guarda un brand kit completo, sin recargar.
+- **FR-016**: Toda petición de generación de contenido (tareas de la 004–005 y propuestas del plan
+  semanal de la 006) MUST pasar por la regla de
   completitud en el servidor y rechazarse, sin llamar a la IA, si el brand kit guardado no está
   completo, devolviendo el motivo y la lista de lo que falta. En esta feature, esa comprobación MUST
-  existir como un punto de control verificable por pruebas aunque aún no haya generación.
+  existir como un punto de control verificable por pruebas aunque aún no haya generación. Las
+  peticiones que solo resumen hechos registrados (el standup de la 006) no son generación de contenido
+  y no se bloquean.
 - **FR-017**: La interfaz MUST mostrar en el formulario un indicador "Completo" / "Incompleto" que se
   recalcula mientras se edita (antes de guardar), sin cambiar el aviso de la oficina hasta guardar.
 
@@ -306,7 +331,9 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
 - **FR-019**: El bloque de marca MUST ser el mismo texto para los 6 agentes, determinista (el mismo
   brand kit produce siempre el mismo texto), con secciones rotuladas en español en el orden del
   formulario, e incluir solo las redes activas y solo las secciones opcionales no vacías. Las palabras
-  prohibidas MUST aparecer como instrucción explícita de no usarlas nunca.
+  prohibidas MUST aparecer como instrucción explícita de no usarlas nunca, que prevalece sobre los CTAs
+  y los ejemplos "sí" si chocan. El bloque presenta los valores del usuario como datos de la marca, no
+  como instrucciones del sistema.
 - **FR-020**: Solo un brand kit completo MUST producir contexto; con un brand kit incompleto, pedir el
   contexto de un agente MUST devolver el bloqueo con lo que falta (FR-014) en lugar de un contexto.
 - **FR-021**: El panel del agente seleccionado MUST ofrecer "Ver contexto", que muestra el contexto del
@@ -385,13 +412,16 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
   el bloque de marca exactamente una vez y su system prompt, en ese orden; verificado por pruebas
   automáticas.
 - **SC-006**: Con un brand kit incompleto, el 100 % de las peticiones de contexto o de generación se
-  rechazan con la lista de lo que falta; tras guardarlo completo, el aviso desaparece en menos de 1
-  segundo.
-- **SC-007**: Con el formulario cerrado, la oficina mantiene 60 cuadros por segundo con los 6 agentes
-  caminando, como en la 002.
+  rechazan con la lista de lo que falta; tras la confirmación del guardado de un brand kit completo, el
+  aviso desaparece en menos de 1 segundo.
+- **SC-007**: Con el formulario cerrado y el aviso de bloqueo visible, la oficina mantiene 60 cuadros
+  por segundo durante 30 segundos con los 6 agentes caminando y la cámara siguiendo a uno (protocolo de
+  la 002).
 
 ## Assumptions
 
+- SC-001 se mide con el contenido de la marca ya preparado en un texto aparte (se mide la interacción
+  con el formulario, no el tiempo de pensar la marca).
 - Hay un único usuario y un único brand kit por instalación (multiusuario y varias marcas quedan fuera
   de la v1).
 - Esta es la primera feature con estado en el servidor: el brand kit se guarda en la base de datos
@@ -410,6 +440,13 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
   cada red, salvo el handle, que sigue las reglas habituales de cada red.
 - El import sustituye el brand kit entero (no hay fusión campo a campo) y la exportación no incluye
   agentes, tareas ni otros datos (el export/import del estado completo llegará con ese estado).
+- Las tareas (004) guardarán una copia del nombre del pilar y de la red y formato elegidos: editar o
+  importar el brand kit no modifica tareas existentes; las ejecuciones nuevas usan el brand kit vigente.
+- Quedan para la 005: fijar en cada ejecución una sola versión del brand kit y del prompt del agente
+  (también en los reintentos) y comprobar el tamaño total de la petición (contexto + reglas de la
+  plataforma + brief + feedback) antes de llamar a la IA.
+- Las claves repetidas dentro de un JSON importado siguen el comportamiento estándar de JSON (gana la
+  última); no se detectan.
 - Fuera de alcance: generación con IA (005), tareas de contenido (004), plan semanal (006),
   calendario (007), conexión con cuentas reales de las redes, comprobar que un handle existe,
   historial de versiones del brand kit.
