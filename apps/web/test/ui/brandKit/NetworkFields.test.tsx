@@ -141,6 +141,10 @@ describe('NetworkFields (US2, FR-009–FR-012, FR-017)', () => {
     expect(frequency.getAttribute('aria-invalid')).toBe('true');
     const errorId = frequency.getAttribute('aria-describedby')!;
     expect(document.getElementById(errorId)?.textContent).toMatch(/1.*21|21/);
+    // The error is described, not part of the accessible name.
+    expect(screen.getByRole('spinbutton', { name: 'Instagram: publicaciones por semana' })).toBe(
+      frequency,
+    );
     const handle = screen.getByRole('textbox', { name: 'X: handle' });
     await user.type(handle, 'mi marca');
     expect(handle.getAttribute('aria-invalid')).toBe('true');

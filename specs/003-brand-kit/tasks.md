@@ -141,8 +141,9 @@ persistencia tras recargar y reiniciar.
 **Independent Test**: activar Instagram y LinkedIn con su perfil, guardar, recargar y ver solo esas
 dos activas (US2).
 
-- [ ] T052 [US2] RED: network tests in `apps/web/test/ui/brandKit/NetworkFields.test.tsx` — 5 groups with name, own color (`data-network`) and status "Lista / No disponible: … / Inactiva"; "Usar …" checkbox; handle, objective (empty + catalog), frequency spinbutton (empty allowed), only the formats of that network (data-model.md `NetworkProfile.handle`, `NetworkProfile.objective`, `NetworkProfile.frequency`, `NetworkProfile.formats`); deactivating keeps the data; errors next to each field (US2-1–US2-6; FR-009–FR-012, FR-017)
+- [x] T052 [US2] RED: network tests in `apps/web/test/ui/brandKit/NetworkFields.test.tsx` — 5 groups with name, own color (`data-network`) and status "Lista / No disponible: … / Inactiva"; "Usar …" checkbox; handle, objective (empty + catalog), frequency spinbutton (empty allowed), only the formats of that network (data-model.md `NetworkProfile.handle`, `NetworkProfile.objective`, `NetworkProfile.frequency`, `NetworkProfile.formats`); deactivating keeps the data; errors next to each field (US2-1–US2-6; FR-009–FR-012, FR-017)
 - [ ] T053 [US2] GREEN: implement `apps/web/src/ui/brandKit/NetworkFields.tsx` and add it to `BrandKitDialog.tsx`
+  > WIP (Claude): `NetworkFields.tsx` hecho y probado; falta añadirlo a `BrandKitDialog.tsx` (con T049).
 - [ ] T054 [US2] E2E in `apps/web/e2e/brand-kit.spec.ts`: activate Instagram (`mi.marca` → `@mi.marca`) and LinkedIn, save, reload → only those two active with their data; frequency `22` rejected; deactivate and reactivate keeps the data; a kit with every brand field and data in an inactive network set through `PUT` reloads identical in the form, same order (SC-002) (US2)
 
 ---
