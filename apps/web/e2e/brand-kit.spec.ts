@@ -363,27 +363,37 @@ test.describe('US3 — saber si la generación está bloqueada y por qué', () =
     expect(await instagram.json()).toEqual({ allowed: true });
   });
 
-  test('at 1024 px, the expanded notice with debug mode on covers no office control (FR-032)', async ({
+  test('at 1024 × 600, the expanded notice (5 half-filled networks) with debug mode on covers no office control (FR-032)', async ({
     page,
     request,
   }) => {
+    const emptyProfile = {
+      active: true,
+      handle: '',
+      objective: null,
+      frequency: null,
+      formats: [],
+    };
     await putBrandKit(request, {
       ...FULL_KIT,
       pillars: [],
       ctas: [],
       networks: {
-        ...FULL_KIT.networks,
-        instagram: { ...FULL_KIT.networks.instagram, active: false },
+        instagram: emptyProfile,
+        tiktok: emptyProfile,
+        youtube: emptyProfile,
+        linkedin: emptyProfile,
+        x: emptyProfile,
       },
     });
-    await page.setViewportSize({ width: 1024, height: 700 });
+    await page.setViewportSize({ width: 1024, height: 600 });
     await openOffice(page, { paused: true });
     await page.keyboard.press('1');
     await page.getByRole('switch').click();
     await notice(page)
       .getByText(/Qué falta/)
       .click();
-    await expect(notice(page).getByText('Activa al menos una red')).toBeVisible();
+    await expect(notice(page).getByText('X: formatos preferidos')).toBeAttached();
     const box = async (locator: Locator) => {
       const b = await locator.boundingBox();
       expect(b, String(locator)).not.toBeNull();
