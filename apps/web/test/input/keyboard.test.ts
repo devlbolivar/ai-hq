@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ZOOM_STEP } from '@ai-hq/domain';
 import { attachKeyboard, createKeyboardInput, KEY_PAN_SPEED } from '../../src/input/keyboard';
+import { createOfficeStore } from '../../src/state/store';
 
-function setup({ editorOpen = false } = {}) {
-  let open = editorOpen;
+function setup({ modalOpen = false } = {}) {
+  let open = modalOpen;
   const actions = {
-    isEditorOpen: vi.fn(() => open),
+    isModalOpen: vi.fn(() => open),
     panBy: vi.fn(),
     zoomAt: vi.fn(),
     recenter: vi.fn(),
@@ -16,10 +17,10 @@ function setup({ editorOpen = false } = {}) {
     deselect: vi.fn(),
     togglePause: vi.fn(),
   };
-  const setEditorOpen = (value: boolean) => {
+  const setModalOpen = (value: boolean) => {
     open = value;
   };
-  return { actions, input: createKeyboardInput(actions), setEditorOpen };
+  return { actions, input: createKeyboardInput(actions), setModalOpen };
 }
 
 function keyEvent(key: string, options: KeyboardEventInit = {}, type = 'keydown') {
@@ -393,7 +394,7 @@ describe('keyboard camera input', () => {
 
   describe('modal editor guard (FR-029, US2-9, US4-6)', () => {
     it('no office shortcut acts while the editor is open, 001 ones included', () => {
-      const { actions, input } = setup({ editorOpen: true });
+      const { actions, input } = setup({ modalOpen: true });
       for (const [key, options] of [
         ['ArrowRight', {}],
         ['+', {}],
@@ -411,20 +412,61 @@ describe('keyboard camera input', () => {
       }
       input.tick(100);
       for (const action of Object.values(actions)) {
-        if (action !== actions.isEditorOpen && action !== actions.getViewport) {
+        if (action !== actions.isModalOpen && action !== actions.getViewport) {
           expect(action).not.toHaveBeenCalled();
         }
       }
     });
 
+    it('no shortcut acts while the brand kit form or the context dialog is open (003)', () => {
+      for (const open of ['brand-kit', 'context'] as const) {
+        const store = createOfficeStore({ viewport: { width: 1280, height: 800 }, paused: true });
+        if (open === 'brand-kit') store.getState().openBrandKit();
+        else store.getState().openContext('copywriter');
+        const { actions } = setup();
+        const input = createKeyboardInput({
+          ...actions,
+          isModalOpen: () => store.getState().isModalOpen(),
+        });
+        for (const [key, options] of [
+          [' ', {}],
+          ['Escape', {}],
+          ['Tab', {}],
+          ['Tab', { shiftKey: true }],
+          ...['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((k) => [k, {}] as const),
+          ['ArrowUp', {}],
+          ['ArrowLeft', {}],
+          ['w', {}],
+          ['a', {}],
+          ['s', {}],
+          ['d', {}],
+          ['+', {}],
+          ['-', {}],
+          ['0', {}],
+          ['g', {}],
+          ['G', {}],
+        ] as const) {
+          const event = keyEvent(key, options);
+          input.handleKeyDown(event);
+          expect(event.defaultPrevented, `${open} ${key}`).toBe(false);
+        }
+        input.tick(100);
+        for (const action of Object.values(actions)) {
+          if (action !== actions.isModalOpen && action !== actions.getViewport) {
+            expect(action, open).not.toHaveBeenCalled();
+          }
+        }
+      }
+    });
+
     it('a held pan key stops panning when the editor opens', () => {
-      const { actions, input, setEditorOpen } = setup();
+      const { actions, input, setModalOpen } = setup();
       input.handleKeyDown(keyEvent('ArrowRight'));
       input.tick(100);
       expect(actions.panBy).toHaveBeenCalledTimes(1);
-      setEditorOpen(true);
+      setModalOpen(true);
       input.tick(100);
-      setEditorOpen(false);
+      setModalOpen(false);
       input.tick(100);
       expect(actions.panBy).toHaveBeenCalledTimes(1);
     });

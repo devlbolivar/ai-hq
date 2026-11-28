@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createOfficeStore } from '../../src/state/store';
 import {
   initialCamera,
   marketingLayout,
@@ -16,9 +17,9 @@ import {
 
 const camera = initialCamera({ width: 1280, height: 800 }, marketingLayout);
 
-function makeActions({ editorOpen = false } = {}) {
+function makeActions({ modalOpen = false } = {}) {
   return {
-    isEditorOpen: vi.fn(() => editorOpen),
+    isModalOpen: vi.fn(() => modalOpen),
     panBy: vi.fn(),
     zoomAt: vi.fn(),
     pointerMove: vi.fn(),
@@ -357,7 +358,7 @@ describe('attachMouse', () => {
 describe('mouse input — modal editor guard (FR-029, US4-6)', () => {
   it('a press made before the editor opened is dropped (no pan, no click)', () => {
     let open = false;
-    const actions = { ...makeActions(), isEditorOpen: vi.fn(() => open) };
+    const actions = { ...makeActions(), isModalOpen: vi.fn(() => open) };
     const mouse = createMouseInput(actions);
     mouse.handlePointerDown(pointer(200, 200));
     open = true;
@@ -370,8 +371,34 @@ describe('mouse input — modal editor guard (FR-029, US4-6)', () => {
     expect(actions.clickAt).not.toHaveBeenCalled();
   });
 
+  it('no gesture acts while the brand kit form or the context dialog is open (003)', () => {
+    for (const open of ['brand-kit', 'context'] as const) {
+      const store = createOfficeStore({ viewport: { width: 1280, height: 800 }, paused: true });
+      if (open === 'brand-kit') store.getState().openBrandKit();
+      else store.getState().openContext('copywriter');
+      const actions = {
+        ...makeActions(),
+        isModalOpen: vi.fn(() => store.getState().isModalOpen()),
+      };
+      const mouse = createMouseInput(actions);
+      mouse.handlePointerMove(pointer(200, 200));
+      mouse.handlePointerDown(pointer(200, 200));
+      mouse.handlePointerMove(pointer(260, 230));
+      mouse.handlePointerUp(pointer(260, 230));
+      mouse.handlePointerDown(pointer(300, 300));
+      mouse.handlePointerUp(pointer(300, 300));
+      const event = wheel(300, 300, -100);
+      mouse.handleWheel(event);
+      expect(event.preventDefault, open).not.toHaveBeenCalled();
+      expect(actions.pointerMove, open).not.toHaveBeenCalled();
+      expect(actions.panBy, open).not.toHaveBeenCalled();
+      expect(actions.clickAt, open).not.toHaveBeenCalled();
+      expect(actions.zoomAt, open).not.toHaveBeenCalled();
+    }
+  });
+
   it('no gesture acts while the editor is open', () => {
-    const actions = makeActions({ editorOpen: true });
+    const actions = makeActions({ modalOpen: true });
     const mouse = createMouseInput(actions);
     mouse.handlePointerMove(pointer(200, 200));
     mouse.handlePointerDown(pointer(200, 200));
