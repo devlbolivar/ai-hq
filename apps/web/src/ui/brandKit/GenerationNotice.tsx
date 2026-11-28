@@ -2,6 +2,10 @@ import { EMPTY_BRAND_KIT, evaluateCompleteness, missingLabels } from '@ai-hq/dom
 import { brandKitUiState, useBrandKit, type BrandKitUiState } from '../../api/brandKit';
 import { officeStore, type OfficeStore } from '../../state/store';
 import { BlockedReason, type BlockedView } from './BlockedReason';
+import { ImportJsonButton } from './ImportJsonButton';
+import { BUTTON } from './styles';
+
+const IMPORT_ACTION = `${BUTTON} bg-slate-800 text-xs`;
 
 /** What blocks generation for a UI state; null when the brand kit is complete (FR-015). */
 export function blockedView(ui: BrandKitUiState): BlockedView | null {
@@ -35,6 +39,7 @@ export function GenerationNotice({ store = officeStore }: { store?: OfficeStore 
         onComplete={() => store.getState().openBrandKit('missing')}
         onRetry={() => void query.refetch()}
         onFix={() => store.getState().openBrandKit()}
+        importAction={<ImportJsonButton className={IMPORT_ACTION} />}
       />
     </section>
   );

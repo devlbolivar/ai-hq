@@ -12,6 +12,8 @@ import { buildAgentContext, type AgentProfile } from '@ai-hq/domain';
 import { uiStateOf, useRefreshBrandKit, type BrandKitUiState } from '../api/brandKit';
 import { officeStore, type OfficeStore } from '../state/store';
 import { BlockedReason } from './brandKit/BlockedReason';
+import { ImportJsonButton } from './brandKit/ImportJsonButton';
+
 import { blockedView } from './brandKit/GenerationNotice';
 import { BUTTON, DIALOG } from './brandKit/styles';
 
@@ -104,6 +106,7 @@ function ContextDialog({ store, profile }: { store: OfficeStore; profile: AgentP
             onComplete={() => store.getState().openBrandKit('missing')}
             onRetry={load}
             onFix={() => store.getState().openBrandKit()}
+            importAction={<ImportJsonButton className={`${BUTTON} bg-slate-800 text-xs`} />}
           />
         </div>
       ) : null}

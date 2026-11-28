@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { useIsMutating } from '@tanstack/react-query';
 import { useStore } from 'zustand';
 import {
   BRAND_LIMITS,
@@ -24,7 +25,7 @@ import {
   type IssuePath,
   type LanguageId,
 } from '@ai-hq/domain';
-import { useImport, useRefreshBrandKit, useSaveBrandKit } from '../../api/brandKit';
+import { useRefreshBrandKit, useSaveBrandKit } from '../../api/brandKit';
 import { officeStore, type OfficeStore } from '../../state/store';
 import { ConfirmDialog } from './ConfirmDialog';
 import {
@@ -38,6 +39,8 @@ import {
   type TextList,
 } from './draft';
 import { itemMessages, messagesByPath, pathKey } from './issues';
+import { downloadExport } from './exchange';
+import { ImportJsonButton } from './ImportJsonButton';
 import { ListField } from './ListField';
 import { NetworkFields } from './NetworkFields';
 import { BUTTON, DIALOG, INPUT, PRIMARY_BUTTON } from './styles';
@@ -203,7 +206,8 @@ function BrandKitForm({ initial, focusMissing, onDirtyChange, onClose }: BrandKi
   >(null);
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
   const save = useSaveBrandKit();
-  const importing = useImport();
+  const mutating = useIsMutating();
+  const [exportNote, setExportNote] = useState<string | null>(null);
   const kit = draftKit(state);
   const dirty = isDirty(state);
   const completeness = evaluateCompleteness(kit);
@@ -259,7 +263,16 @@ function BrandKitForm({ initial, focusMissing, onDirtyChange, onClose }: BrandKi
     }
   };
 
-  const busy = save.isPending || importing.isPending;
+  // Saving and importing exclude each other (research R7).
+  const busy = mutating > 0;
+  const exportKit = async () => {
+    try {
+      await downloadExport();
+      setExportNote(dirty ? 'Exportado. Los cambios sin guardar no están incluidos.' : null);
+    } catch {
+      setExportNote('No se pudo exportar');
+    }
+  };
   const list = (
     listKey: TextList,
     label: string,
@@ -385,7 +398,21 @@ function BrandKitForm({ initial, focusMissing, onDirtyChange, onClose }: BrandKi
         <button type="button" className={BUTTON} onClick={onClose}>
           Cerrar
         </button>
+        <button type="button" className={BUTTON} onClick={() => void exportKit()}>
+          Exportar JSON
+        </button>
+        <ImportJsonButton
+          dirty={dirty}
+          disabled={busy}
+          onImported={(stored) => {
+            dispatch({ type: 'hydrate', kit: stored.brandKit });
+            setShowErrors(false);
+            setServerIssues(null);
+            setSaveStatus('idle');
+          }}
+        />
         <div role="status" className="ml-2 flex items-center gap-2 text-sm">
+          {exportNote ? <span className="text-amber-200">{exportNote}</span> : null}
           {saveStatus === 'saved' ? (
             <span className="text-emerald-300">Brand kit guardado</span>
           ) : null}
