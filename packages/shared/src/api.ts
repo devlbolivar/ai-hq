@@ -13,7 +13,14 @@ export const brandKitResponseSchema = z.discriminatedUnion('state', [
 ]);
 
 export const errorResponseSchema = z.strictObject({
-  error: z.enum(['read_failed', 'invalid_json', 'payload_too_large', 'write_failed', 'not_found']),
+  error: z.enum([
+    'read_failed',
+    'invalid_json',
+    'payload_too_large',
+    'unsupported_media_type',
+    'write_failed',
+    'not_found',
+  ]),
 });
 
 export const invalidResponseSchema = z.strictObject({

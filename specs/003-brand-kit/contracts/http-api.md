@@ -105,6 +105,10 @@ Todas las respuestas de esta tabla tienen esquema exportado en `api.ts` con el n
 
 Notas:
 
+- `PUT /api/brand-kit`, `POST /api/import` y `POST /api/generation/check` exigen `Content-Type:
+  application/json` (con o sin `charset`); si no, `415 { error: 'unsupported_media_type' }`
+  (`errorResponseSchema`) sin escribir nada. Así una página de otro origen no puede sustituir el
+  brand kit con un POST `text/plain`, que el navegador envía sin preflight (revisión final de Codex).
 - `PUT` y el import leen el cuerpo como texto; `bodyLimit` responde 413 antes de leerlo entero.
 - Estados `missing` / `stored` / `invalid` del `GET`: el repositorio valida lo guardado con el
   **validador de persistencia** (forma + dominio + `isCanonical` + `updatedAt` ISO, data-model); una

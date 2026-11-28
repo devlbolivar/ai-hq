@@ -41,4 +41,9 @@ describe('JSON-only writes (analyze of the final review, FR-028)', () => {
     });
     expect(response.status).toBe(409);
   });
+
+  it('an unknown /api route is still 404, whatever its content type', async () => {
+    const response = await app().request('/api/nope', { method: 'POST', body: 'x' });
+    expect(response.status).toBe(404);
+  });
 });
