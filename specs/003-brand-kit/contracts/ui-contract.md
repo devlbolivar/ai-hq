@@ -1,0 +1,86 @@
+# Contract: interfaz de usuario (feature 003)
+
+Amplía los contratos de UI de la [001](../../001-office-engine/contracts/ui-contract.md) y la
+[002](../../002-marketing-team/contracts/ui-contract.md), que se mantienen. Textos en español.
+
+## Ubicación (FR-032)
+
+La 001–002 ocupan: arriba-izquierda panel de equipo, arriba-derecha panel del agente, arriba-centro
+etiqueta de hover e indicador de pausa, abajo-izquierda depuración, abajo-centro estado de ruta y
+avisos, abajo-derecha "Recentrar". La 003 añade, en una columna **abajo-derecha encima de
+"Recentrar"** (`right-4`, ancho ≤ 18 rem):
+
+1. Botón "Brand kit" (siempre visible).
+2. Aviso de generación bloqueada (solo si el estado no es `complete`), con la lista de faltas
+   **plegada** por defecto (`<details>`) para tapar lo mínimo de la escena.
+
+Las e2e de la 001–002 deben seguir pasando con el aviso visible (base vacía en e2e).
+
+## Controles
+
+| Control | Rol accesible / nombre | Efecto |
+|---|---|---|
+| Botón "Brand kit" | `button` / "Brand kit" | abre el formulario |
+| Aviso | `region` / "Generación bloqueada" | según el estado (tabla siguiente) |
+| Lista de faltas del aviso | `list` dentro de `group` "Qué falta" (`<details>`, resumen "Qué falta (N)") | `missingLabels` |
+| "Completar brand kit" | `button` | abre el formulario con el foco en el primer hueco |
+| "Reintentar" | `button` | repite la carga del brand kit |
+| Panel del agente: "Ver contexto" | `button` / "Ver contexto" | abre el diálogo de contexto del agente seleccionado |
+
+| Estado (data-model) | Texto del aviso | Acciones |
+|---|---|---|
+| `loading` | "Cargando brand kit…" | — |
+| `missing` | "Generación bloqueada: crea tu brand kit" | lista de faltas, "Completar brand kit" |
+| `incomplete` | "Generación bloqueada: completa el brand kit" | lista de faltas, "Completar brand kit" |
+| `invalid` | "Generación bloqueada: el brand kit guardado no es válido" | lista de errores, "Corregir brand kit" (abre el formulario con lo que se pueda cargar o vacío), "Importar JSON" |
+| `read_error` | "Generación bloqueada: no se pudo cargar el brand kit" | "Reintentar" |
+| `complete` | (sin aviso) | — |
+
+## Formulario del brand kit (diálogo modal, FR-030–FR-031)
+
+| Elemento | Rol / nombre |
+|---|---|
+| Diálogo | `dialog` / "Brand kit" (`<dialog>` con `showModal()`) |
+| Indicador | `status` / "Completo" o "Incompleto" (se recalcula al editar, FR-017) |
+| Nicho, Audiencia, Voz y tono | `textbox` con esos nombres (Audiencia y Voz multilínea), contador |
+| Listas | `group` por lista: "Ejemplos «sí»", "Ejemplos «no»", "Pilares de contenido", "CTAs", "Palabras prohibidas", "Links", "Idiomas" |
+| Elemento de lista | `textbox` "Pilar 1", "CTA 2", "Ejemplo «sí» 1", "Palabra prohibida 3"; links: "Link 1: dirección" y "Link 1: etiqueta"; botones "Quitar Pilar 1", "Subir Pilar 2", "Bajar Pilar 1" |
+| Añadir | `button` "Añadir pilar", "Añadir CTA", … (deshabilitado al llegar al máximo) |
+| Idiomas | `combobox` "Añadir idioma" con los idiomas no elegidos; el primero se marca "(principal)" |
+| Red | `group` / nombre de la red, con muestra de color (`data-network`) y estado "Lista" / "No disponible: …" / "Inactiva" |
+| Activa | `checkbox` / "Usar Instagram" (etc.) |
+| Handle | `textbox` / "Instagram: handle" |
+| Objetivo | `combobox` / "Instagram: objetivo" (vacío + catálogo) |
+| Frecuencia | `spinbutton` / "Instagram: publicaciones por semana" (vacío permitido) |
+| Formatos | `group` "Instagram: formatos preferidos" con un `checkbox` por formato de la red |
+| Errores | texto junto al campo, enlazado con `aria-describedby`, y `aria-invalid="true"` |
+| Advertencias | texto ámbar junto al campo ("Contiene la palabra prohibida «gratis»") |
+| Botones | "Guardar", "Cerrar", "Exportar JSON", "Importar JSON" (abre selector de archivo `.json`) |
+| Confirmación | `alertdialog`: "¿Descartar los cambios sin guardar?" / "¿Sustituir el brand kit actual?" (avisa si hay cambios sin guardar) con "Confirmar" y "Cancelar" |
+| Resultado | `status`: "Brand kit guardado", "No se pudo guardar" + "Reintentar", "Brand kit importado", errores de import en una lista `alert` |
+
+- Al abrir: foco en el primer campo (o en el primer hueco si se abrió desde el aviso).
+- Al guardar con errores: nada se guarda, foco en el primer campo con error (FR-008).
+- `Esc` o "Cerrar": cierra; con cambios sin guardar, pide confirmación. Al cerrar, el foco vuelve al
+  control que abrió el diálogo.
+- Mientras está abierto no actúa ningún atajo ni gesto de la oficina (`Space`, `Esc`, `Tab`, `1`–`9`,
+  flechas, `+`/`-`, `R`, `D`).
+
+## Diálogo "Contexto del agente" (FR-021)
+
+| Elemento | Rol / nombre |
+|---|---|
+| Diálogo | `dialog` / "Contexto de Nombre" |
+| Contexto | `textbox` de solo lectura (multilínea) / "Contexto para la IA" con el texto de `buildAgentContext` |
+| Bloqueo | si no hay contexto: el mismo texto del aviso y su lista de faltas, con "Completar brand kit" |
+| Cerrar | `button` "Cerrar"; `Esc` cierra |
+
+## Teclado
+
+`isEditorOpen()` del teclado pasa a `isModalOpen()`: verdadero con el editor de agentes, el formulario
+del brand kit o el diálogo de contexto abiertos. Sin otros cambios en los atajos.
+
+## Hook de pruebas (`window.__AIHQ__`, solo en modo e2e)
+
+Se añade `brandKitState(): 'loading' | 'missing' | 'incomplete' | 'complete' | 'invalid' |
+'read_error'` para que las e2e esperen a que el estado se estabilice sin depender de textos.
