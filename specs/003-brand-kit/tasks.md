@@ -160,7 +160,7 @@ guardar, desaparece (US3).
 - [x] T057 [US3] GREEN: implement `apps/web/src/ui/brandKit/GenerationNotice.tsx`, mount it in `apps/web/src/App.tsx` (bottom-right column), and focus targeting in `BrandKitDialog.tsx`
 - [x] T058 [US3] RED→GREEN: `brandKitState()` in `apps/web/src/testHook.ts` with tests in `apps/web/test/testHook.test.ts` (ui-contract "Hook de pruebas")
 - [x] T059 [US3] E2E in `apps/web/e2e/brand-kit.spec.ts`: notice on first run; "Completar brand kit" focus; save a complete kit → notice gone < 1 s; remove a pillar → notice back; TikTok half-filled next to ready Instagram → no notice and TikTok "No disponible"; `POST /api/generation/check` for `tiktok` → 409 `network_unavailable` and for `instagram` → 200; 1024 px layout with the list expanded and debug mode on does not cover the team panel, the agent panel, "Recentrar" or the debug toggle (US3, FR-016, FR-032)
-- [ ] T060 [US3] Run the full `chromium` project (001–002 e2e) against the empty database with the notice visible and fix any overlap with their click/drag points (FR-032, research R10)
+- [x] T060 [US3] Run the full `chromium` project (001–002 e2e) against the empty database with the notice visible and fix any overlap with their click/drag points (FR-032, research R10)
 
 ---
 
@@ -193,11 +193,11 @@ bloque una vez y su prompt (US4).
 
 - [x] T067 [P] (Codex) Coverage and refactor of Block A: missing tests until `packages/domain/src/brand/**` ≥ 95 % and a `refactor:` pass with tests green (no API change)
 - [x] T068 [P] (Codex) Coverage and refactor of Block B: missing tests until `packages/shared/src/**` and `apps/server/src/**` ≥ 80 % and a `refactor:` pass with tests green (no API change)
-- [ ] T069 Perf: `apps/web/e2e/perf.spec.ts` imports an incomplete kit through the API before measuring, so the notice is visible (SC-007 smoke of the 002 protocol: every 1 s sample ≥ 50 fps for 10 s; the 30 s / 60 fps check is manual in T072); run it isolated (`--project=perf --no-deps`)
+- [x] T069 Perf: `apps/web/e2e/perf.spec.ts` imports an incomplete kit through the API before measuring, so the notice is visible (SC-007 smoke of the 002 protocol: every 1 s sample ≥ 50 fps for 10 s; the 30 s / 60 fps check is manual in T072); run it isolated (`--project=perf --no-deps`)
 - [x] T070 (Codex) Final read-only review of `git diff main...HEAD` against spec, contracts and constitution; verify and apply only confirmed findings (TDD for code fixes; any spec.md change stops for user approval)
   > Hecho (Claude): 12 hallazgos de Codex verificados y aplicados (escrituras solo JSON con `415`, carrera del guardado, lectura cancelada por una escritura, import desde el contexto, sin `maxLength` que trunque, valores multilínea, errores de lista enlazados y con foco, lista del aviso acotada a 1024 × 600, rutas en los errores de import, test de secretos también en la build de producción, e2e de teclado con teclas reales y test de caché sin espera fija). Ningún cambio de spec.md; el `415` se añadió a contracts/http-api.md.
-- [ ] T071 Quality gate: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e --workers=3`, isolated perf, `pnpm test:coverage` with the per-package thresholds; record the results
-- [ ] T072 Write `specs/003-brand-kit/validation.md` (manual validation template from quickstart.md, including SC-001 with brand + 2 networks, SC-002 after a server restart, SC-006 and the 30 s / 60 fps SC-007 check) and close the feature with the summary
+- [x] T071 Quality gate: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e --workers=3`, isolated perf, `pnpm test:coverage` with the per-package thresholds; record the results
+- [x] T072 Write `specs/003-brand-kit/validation.md` (manual validation template from quickstart.md, including SC-001 with brand + 2 networks, SC-002 after a server restart, SC-006 and the 30 s / 60 fps SC-007 check) and close the feature with the summary
 
 ---
 

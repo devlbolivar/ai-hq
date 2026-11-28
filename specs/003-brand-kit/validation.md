@@ -64,14 +64,21 @@ Leyenda: ✅ cumple · ⚠️ cumple con observaciones · ❌ no cumple · — n
 
 Se rellenan en el cierre (T071) con la salida real de cada comando.
 
+Registrados el 2026-11-28 sobre la rama `003-brand-kit` (Node 26.13.1, macOS, 12 núcleos).
+
 | Comando | Resultado |
 | ------- | --------- |
-| `pnpm lint` | |
-| `pnpm typecheck` | |
-| `pnpm test` | |
-| `pnpm e2e --workers=3` | |
-| Perf aislado (`--project=perf --no-deps`) | |
-| `pnpm test:coverage` | |
+| `pnpm lint` | ✅ sin errores |
+| `pnpm typecheck` | ✅ domain, shared, server y web (incluido `tsconfig.node.json`) |
+| `pnpm test` | ✅ 94 archivos, 1150 tests (Vitest con `--maxWorkers=50%`) |
+| `pnpm e2e --workers=3` | ✅ 82 tests en 3,0 min (proyectos `chromium` → `brand-kit` → `perf`) |
+| Perf aislado (`--project=perf --no-deps`) | ✅ pan/zoom/hover 60–61 fps; 6 agentes caminando con la cámara siguiendo 60–61 fps, con el aviso visible |
+| `pnpm test:coverage` | ✅ umbrales por paquete cumplidos: `packages/domain/src/brand` 100 % de líneas, `packages/shared/src` y `apps/server/src` ≥ 95 % (global 99,6 %) |
+
+Notas del entorno: dos ejecuciones previas de las e2e quedaron congeladas porque la Mac entró en
+reposo («Maintenance Sleep») durante la prueba; la ejecución válida se hizo con `caffeinate -dims`.
+Con un worker de Vitest por núcleo, la suite saturaba la máquina y dos tests lentos (uno de la 002)
+agotaban su tiempo: por eso `test` y `test:coverage` usan la mitad de los núcleos.
 
 ## Desviaciones y decisiones pendientes
 
