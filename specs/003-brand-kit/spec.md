@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-28
 
-**Status**: Draft
+**Status**: Clarified (pendiente de aprobación del usuario)
 
 **Input**: User description: "003-brand-kit — Contexto de marca. Formulario de marca: nicho, audiencia,
 voz y tono (con ejemplos de "sí / no"), pilares de contenido, CTAs, palabras prohibidas, links,
@@ -12,6 +12,30 @@ idioma(s). Perfil por red (Instagram, TikTok, YouTube, LinkedIn, X): handle, obj
 deseada, formatos preferidos. Todo agente recibe el brand kit en su contexto (junto a la regla de cero
 invenciones de la 002). Sin brand kit completo, la generación se bloquea con un aviso. Criterios de la
 v1 a tener en cuenta: el estado persiste (SQLite en el server) y export/import JSON funciona."
+
+## Clarifications
+
+### Session 2026-11-28
+
+Preguntas elegidas a partir de la revisión independiente de la spec por Codex (sus hallazgos
+confirmados que no requerían decisión del usuario ya están aplicados en el texto).
+
+- Q: Si la marca está completa pero una red activa tiene el perfil a medias, ¿qué bloquea la
+  generación? → A: Se exige la marca completa y el perfil completo de la red de destino de la pieza;
+  una red activa a medias no bloquea las demás. El aviso de la oficina aparece si la marca no está
+  completa o si ninguna red activa está lista; las redes activas a medias se muestran como "no
+  disponibles".
+- Q: ¿Qué contiene el archivo de export/import JSON? → A: Un sobre "AI HQ export" ampliable, con
+  identificador de formato, versión y secciones; en la 003 solo existe la sección del brand kit. Las
+  features posteriores añadirán secciones (agentes, tareas…) al mismo formato, y un import solo
+  sustituye las secciones que trae.
+- Q: ¿Se persisten en la 003 las ediciones de agentes de la 002? → A: No. La 003 solo persiste el brand
+  kit; "Ver contexto" usa el system prompt vigente en la sesión y la persistencia de agentes llega en
+  la 004–005, cuando el servidor la necesita para generar.
+- Q: ¿Qué pasa si un campo del brand kit contiene literalmente la regla de cero invenciones? → A: Es
+  un error de validación de ese campo, al guardar y al importar.
+- Q: ¿Qué pasa si una palabra prohibida aparece en un CTA, pilar o ejemplo "sí"? → A: Se advierte junto
+  al campo y se guarda igual; en el contexto la prohibición prevalece.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -104,9 +128,11 @@ respeta la marca. Depende de US1 y US2 para poder completarse.
    generación bloqueada con un botón "Completar brand kit".
 2. **Given** el aviso visible, **When** pulso "Completar brand kit", **Then** se abre el formulario con
    el foco en el primer campo que falta.
-3. **Given** un brand kit completo salvo un perfil de red activa sin formatos, **When** miro la lista
-   de lo que falta, **Then** aparece "Instagram: formatos preferidos" (o la red que corresponda) y nada
-   más.
+3. **Given** la marca completa, Instagram activa y lista, y TikTok activa sin formatos, **When** miro
+   el estado, **Then** no hay aviso de bloqueo, TikTok aparece como "no disponible: formatos
+   preferidos" y se puede generar para Instagram pero no para TikTok.
+3a. **Given** la marca completa y una sola red activa sin formatos, **When** miro el aviso, **Then**
+   la lista de lo que falta es "Instagram: formatos preferidos" (o la red que corresponda) y nada más.
 4. **Given** un brand kit incompleto, **When** guardo los cambios que lo completan, **Then** el aviso
    desaparece en menos de 1 segundo, sin recargar la página.
 5. **Given** un brand kit completo, **When** borro un campo obligatorio y guardo, **Then** el aviso
@@ -114,9 +140,10 @@ respeta la marca. Depende de US1 y US2 para poder completarse.
 6. **Given** que la aplicación no puede leer el brand kit guardado (servidor no disponible), **When**
    abro la oficina, **Then** el aviso indica que no se pudo cargar el brand kit, ofrece "Reintentar" (sin
    lista de lo que falta, porque no se conoce) y la generación se trata como bloqueada.
-7. **Given** un brand kit incompleto, **When** cualquier parte de la aplicación pide generar contenido
-   para un agente (tareas de la 004–005 o el plan semanal de la 006), **Then** la petición se rechaza con el motivo "brand kit
-   incompleto" y la lista de lo que falta, sin llegar a la IA.
+7. **Given** la marca incompleta o la red de destino no lista, **When** cualquier parte de la
+   aplicación pide generar contenido para esa red (tareas de la 004–005 o el plan semanal de la 006),
+   **Then** la petición se rechaza con el motivo ("brand kit incompleto" o "red no disponible") y la
+   lista de lo que falta, sin llegar a la IA.
 
 ---
 
@@ -140,8 +167,8 @@ prompt.
    Copywriter, cada uno exactamente una vez.
 2. **Given** el contexto de un agente, **When** lo leo, **Then** el bloque de marca contiene el nicho,
    la audiencia, la voz y el tono con sus ejemplos "sí" y "no", los pilares, los CTAs, las palabras
-   prohibidas como instrucción de no usarlas, los links, los idiomas y el perfil de cada red activa (y
-   ninguna red desactivada).
+   prohibidas como instrucción de no usarlas, los links, los idiomas y el perfil de cada red lista (y
+   ninguna red inactiva ni no disponible).
 3. **Given** un brand kit incompleto, **When** abro "Ver contexto", **Then** en lugar del contexto veo
    el aviso de generación bloqueada con lo que falta.
 4. **Given** un contexto abierto, **When** edito y guardo el brand kit o el system prompt del agente,
@@ -166,15 +193,16 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
 **Acceptance Scenarios**:
 
 1. **Given** un brand kit guardado, **When** pulso "Exportar JSON", **Then** se descarga un archivo
-   `brand-kit-AAAA-MM-DD.json` con el brand kit guardado completo (incluidas las redes desactivadas).
+   `ai-hq-export-AAAA-MM-DD.json` con la sección del brand kit guardado completo (incluidas las redes
+   desactivadas).
 2. **Given** cambios sin guardar en el formulario, **When** pulso "Exportar JSON", **Then** se exporta
    el brand kit guardado y se me indica que los cambios sin guardar no están incluidos.
 3. **Given** un archivo exportado, **When** lo importo y confirmo que sustituye el brand kit actual
    (la confirmación avisa si hay cambios sin guardar en el formulario que se descartarán),
    **Then** el brand kit guardado queda idéntico al exportado, el formulario lo muestra y el aviso de
    bloqueo se actualiza según su completitud.
-4. **Given** un archivo que no es JSON, no es un brand kit, es de una versión de formato desconocida o
-   tiene valores no válidos, **When** lo importo, **Then** el brand kit actual no cambia y veo todos los
+4. **Given** un archivo que no es JSON, no es un export de AI HQ, es de una versión de formato
+   desconocida, no trae ninguna sección conocida o tiene valores no válidos, **When** lo importo, **Then** el brand kit actual no cambia y veo todos los
    errores encontrados juntos (campo y motivo).
 5. **Given** un archivo mayor de 1 MB, **When** lo importo, **Then** se rechaza sin leerlo entero, con
    el motivo "archivo demasiado grande".
@@ -207,8 +235,8 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
   añadir más elementos de los permitidos.
 - **Todas las redes desactivadas**: el brand kit no está completo (hace falta al menos una red activa
   con perfil completo).
-- **Red activa con perfil a medias**: cuenta como incompleta; la lista de lo que falta nombra la red y
-  el campo.
+- **Red activa con perfil a medias**: está "no disponible" (no se puede generar para ella) pero no
+  bloquea las demás redes listas; el formulario nombra la red y el campo que falta.
 - **Handle**: se normaliza con un único `@` inicial (`marca` y `@marca` → `@marca`); se rechaza si
   tiene más de un `@` inicial (`@@marca`), espacios, caracteres no permitidos, ninguna letra ni dígito
   (`@.`, `@_`) o supera la longitud de esa red (FR-010).
@@ -297,30 +325,36 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
 
 **Completitud y bloqueo de la generación**
 
-- **FR-013**: El brand kit MUST considerarse **completo** solo si tiene: nicho, audiencia, descripción
-  de voz y tono, al menos 1 ejemplo "sí", al menos 1 ejemplo "no", al menos 1 pilar, al menos 1 CTA, al
-  menos 1 idioma y al menos 1 red activa; y cada red activa tiene handle, objetivo, frecuencia y al menos
-  1 formato. Palabras prohibidas y links son opcionales.
+- **FR-013**: La **marca** MUST considerarse **completa** solo si tiene: nicho, audiencia, descripción
+  de voz y tono, al menos 1 ejemplo "sí", al menos 1 ejemplo "no", al menos 1 pilar, al menos 1 CTA y al
+  menos 1 idioma. Palabras prohibidas y links son opcionales. Una **red** está **lista** si está activa
+  y su perfil tiene handle, objetivo, frecuencia y al menos 1 formato; una red activa sin perfil
+  completo está **no disponible**; una red desactivada está **inactiva**.
+- **FR-013a**: Se MUST poder generar contenido para una red solo si la marca está completa y esa red
+  está lista. El brand kit está **completo** (y la oficina no muestra aviso) si la marca está completa y
+  al menos una red está lista; una red no disponible no bloquea a las demás.
 - **FR-014**: La regla de completitud MUST devolver, además del resultado, la lista ordenada de lo que
-  falta (en el orden del formulario, nombrando la red cuando el hueco es de un perfil), y MUST ser la
-  misma en la interfaz y en el servidor.
+  falta en la marca (en el orden del formulario) y el estado de cada red con lo que le falta, y MUST ser
+  la misma en la interfaz y en el servidor.
 - **FR-015**: El estado del brand kit en la interfaz MUST ser uno de: **cargando**, **no existe**
   (primera ejecución), **incompleto**, **completo**, **no válido** (lo guardado no pasa la validación) o
   **error de lectura**. En todos salvo **completo**, la oficina MUST mostrar un aviso persistente
-  "Generación bloqueada" con el motivo: en **no existe** e **incompleto**, la lista de lo que falta y un
-  botón "Completar brand kit" que abre el formulario con el foco en el primer hueco; en **no válido**,
+  "Generación bloqueada" con el motivo: en **no existe** e **incompleto**, la lista de lo que falta (la
+  marca y, si ninguna red está lista, lo que le falta a cada red activa, o "activa al menos una red") y
+  un botón "Completar brand kit" que abre el formulario con el foco en el primer hueco; en **no válido**,
   los errores y la opción de corregirlo en el formulario o sustituirlo con un import válido; en **error
   de lectura**, "Reintentar"; en **cargando**, un indicador sin acciones. El aviso MUST desaparecer en
-  cuanto se guarda un brand kit completo, sin recargar.
+  cuanto se guarda un brand kit completo, sin recargar. Con el brand kit completo, las redes no
+  disponibles se muestran como tales en el formulario (no en el aviso de la oficina).
 - **FR-016**: Toda petición de generación de contenido (tareas de la 004–005 y propuestas del plan
   semanal de la 006) MUST pasar por la regla de
-  completitud en el servidor y rechazarse, sin llamar a la IA, si el brand kit guardado no está
-  completo, devolviendo el motivo y la lista de lo que falta. En esta feature, esa comprobación MUST
+  completitud en el servidor para su red de destino y rechazarse, sin llamar a la IA, si la marca
+  guardada no está completa o esa red no está lista, devolviendo el motivo y la lista de lo que falta. En esta feature, esa comprobación MUST
   existir como un punto de control verificable por pruebas aunque aún no haya generación. Las
   peticiones que solo resumen hechos registrados (el standup de la 006) no son generación de contenido
   y no se bloquean.
-- **FR-017**: La interfaz MUST mostrar en el formulario un indicador "Completo" / "Incompleto" que se
-  recalcula mientras se edita (antes de guardar), sin cambiar el aviso de la oficina hasta guardar.
+- **FR-017**: La interfaz MUST mostrar en el formulario un indicador "Completo" / "Incompleto" y el
+  estado de cada red (lista / no disponible / inactiva), que se recalculan mientras se edita (antes de guardar), sin cambiar el aviso de la oficina hasta guardar.
 
 **Contexto de los agentes**
 
@@ -330,18 +364,18 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
   efectivo" de la 002 como lo que consumirá la generación (005).
 - **FR-019**: El bloque de marca MUST ser el mismo texto para los 6 agentes, determinista (el mismo
   brand kit produce siempre el mismo texto), con secciones rotuladas en español en el orden del
-  formulario, e incluir solo las redes activas y solo las secciones opcionales no vacías. Las palabras
+  formulario, e incluir solo las redes listas y solo las secciones opcionales no vacías. Las palabras
   prohibidas MUST aparecer como instrucción explícita de no usarlas nunca, que prevalece sobre los CTAs
   y los ejemplos "sí" si chocan. El bloque presenta los valores del usuario como datos de la marca, no
   como instrucciones del sistema.
-- **FR-020**: Solo un brand kit completo MUST producir contexto; con un brand kit incompleto, pedir el
+- **FR-020**: Solo un brand kit completo (FR-013a) MUST producir contexto; si no lo está, pedir el
   contexto de un agente MUST devolver el bloqueo con lo que falta (FR-014) en lugar de un contexto.
 - **FR-021**: El panel del agente seleccionado MUST ofrecer "Ver contexto", que muestra el contexto del
   agente en solo lectura (o el aviso de bloqueo) y refleja el brand kit guardado y el system prompt
-  actual cada vez que se abre.
+  vigente en la sesión (las ediciones de agentes de la 002 aún no persisten) cada vez que se abre.
 - **FR-022**: El texto que el usuario escribe en el brand kit MUST tratarse como datos de marca dentro
-  del contexto: no puede eliminar ni duplicar la regla de cero invenciones (si un campo contiene
-  literalmente esa regla, el contexto la sigue teniendo exactamente una vez).
+  del contexto y no puede eliminar ni duplicar la regla de cero invenciones: un campo que contiene
+  literalmente esa regla MUST rechazarse como error de validación, al guardar y al importar.
 
 **Persistencia**
 
@@ -356,12 +390,15 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
 
 **Export / import**
 
-- **FR-027**: "Exportar JSON" MUST descargar el brand kit guardado completo (incluidas las redes
-  desactivadas con sus datos) en un archivo `brand-kit-AAAA-MM-DD.json` que lleva un identificador de
-  formato y un número de versión del formato.
-- **FR-028**: "Importar JSON" MUST aceptar un archivo de hasta 1 MB, validarlo entero (formato
-  reconocido, versión conocida, sin campos desconocidos, valores según FR-004 a FR-011) y, si es
-  válido, pedir confirmación y sustituir el brand kit guardado por el importado de forma atómica. Si no
+- **FR-027**: "Exportar JSON" MUST descargar un archivo `ai-hq-export-AAAA-MM-DD.json` con el sobre de
+  exportación de AI HQ: identificador de formato, versión del formato, fecha de exportación y
+  secciones. En esta feature la única sección es el brand kit guardado completo (incluidas las redes
+  desactivadas con sus datos); si no hay brand kit guardado, se exporta un brand kit vacío. Las
+  features posteriores MUST añadir sus datos como secciones nuevas del mismo sobre.
+- **FR-028**: "Importar JSON" MUST aceptar un archivo de hasta 1 MB, validarlo entero (sobre
+  reconocido, versión conocida, al menos una sección conocida, sin secciones ni campos desconocidos,
+  valores según FR-004 a FR-011 y FR-022) y, si es válido, pedir confirmación y sustituir de forma
+  atómica solo las secciones que trae el archivo (en la 003, el brand kit guardado). Si no
   es válido, MUST mostrar todos los errores juntos y no cambiar nada.
 - **FR-029**: Exportar y luego importar el mismo archivo MUST dejar un brand kit idéntico al original
   (ida y vuelta sin pérdidas), y un brand kit incompleto MUST poder exportarse e importarse.
@@ -388,12 +425,15 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
 - **Link**: dirección web absoluta con una etiqueta opcional.
 - **Perfil de red**: una por red (Instagram, TikTok, YouTube, LinkedIn, X): activa o no, handle,
   objetivo (de un catálogo), frecuencia semanal deseada y formatos preferidos (de los de esa red).
-- **Completitud**: resultado de la regla de FR-013: completo o no, y la lista ordenada de lo que falta.
+- **Completitud**: resultado de la regla de FR-013: marca completa o no con lo que le falta, estado de
+  cada red (lista / no disponible / inactiva) con lo que le falta, y si el brand kit está completo
+  (FR-013a).
 - **Bloque de marca**: texto determinista derivado de un brand kit completo que reciben todos los
   agentes.
 - **Contexto del agente**: regla de cero invenciones + bloque de marca + system prompt del agente; lo
   que consumirá la generación con IA (005).
-- **Archivo de exportación**: JSON con identificador de formato, versión del formato y el brand kit.
+- **Archivo de exportación**: sobre JSON de AI HQ con identificador de formato, versión del formato,
+  fecha y secciones; en la 003, solo la sección del brand kit.
 
 ## Success Criteria *(mandatory)*
 
@@ -438,8 +478,9 @@ instalación), importar el archivo exportado y comprobar que el brand kit es id�
   idioma deben escribir los agentes el contenido.
 - Los límites de longitud son de producto (mantener el contexto acotado), no los límites oficiales de
   cada red, salvo el handle, que sigue las reglas habituales de cada red.
-- El import sustituye el brand kit entero (no hay fusión campo a campo) y la exportación no incluye
-  agentes, tareas ni otros datos (el export/import del estado completo llegará con ese estado).
+- El import sustituye el brand kit entero (no hay fusión campo a campo). En la 003 el sobre solo lleva
+  la sección del brand kit; agentes, tareas y el resto del estado se añadirán como secciones cuando
+  existan en el servidor.
 - Las tareas (004) guardarán una copia del nombre del pilar y de la red y formato elegidos: editar o
   importar el brand kit no modifica tareas existentes; las ejecuciones nuevas usan el brand kit vigente.
 - Quedan para la 005: fijar en cada ejecución una sola versión del brand kit y del prompt del agente
