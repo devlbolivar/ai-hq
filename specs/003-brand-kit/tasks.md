@@ -192,7 +192,7 @@ bloque una vez y su prompt (US4).
 ## Phase 8: Polish & Cross-Cutting Concerns
 
 - [ ] T067 [P] (Codex) Coverage and refactor of Block A: missing tests until `packages/domain/src/brand/**` ≥ 95 % and a `refactor:` pass with tests green (no API change)
-- [ ] T068 [P] (Codex) Coverage and refactor of Block B: missing tests until `packages/shared/src/**` and `apps/server/src/**` ≥ 80 % and a `refactor:` pass with tests green (no API change)
+- [x] T068 [P] (Codex) Coverage and refactor of Block B: missing tests until `packages/shared/src/**` and `apps/server/src/**` ≥ 80 % and a `refactor:` pass with tests green (no API change)
 - [ ] T069 Perf: `apps/web/e2e/perf.spec.ts` imports an incomplete kit through the API before measuring, so the notice is visible (SC-007 smoke of the 002 protocol: every 1 s sample ≥ 50 fps for 10 s; the 30 s / 60 fps check is manual in T072); run it isolated (`--project=perf --no-deps`)
 - [ ] T070 (Codex) Final read-only review of `git diff main...HEAD` against spec, contracts and constitution; verify and apply only confirmed findings (TDD for code fixes; any spec.md change stops for user approval)
 - [ ] T071 Quality gate: `pnpm lint && pnpm typecheck && pnpm test && pnpm e2e --workers=3`, isolated perf, `pnpm test:coverage` with the per-package thresholds; record the results

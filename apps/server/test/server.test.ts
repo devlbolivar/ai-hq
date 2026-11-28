@@ -1,5 +1,7 @@
-import { createServer } from 'node:http';
+import { createServer, IncomingMessage, ServerResponse } from 'node:http';
+import { Socket } from 'node:net';
 import { serve } from '@hono/node-server';
+import { aiHqExportSchema } from '@ai-hq/shared';
 import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase } from '../src/db/client';
@@ -57,8 +59,45 @@ describe('startServer', () => {
     expect(serve).toHaveBeenCalledWith(
       expect.objectContaining({ port: 0, fetch: expect.any(Function) }),
     );
+    const options = vi.mocked(serve).mock.lastCall?.[0];
+    if (!options) throw new Error('Expected the server adapter to receive the app');
+    const incoming = new IncomingMessage(new Socket());
+    const response = await options.fetch(new Request('http://localhost/api/export'), {
+      incoming,
+      outgoing: new ServerResponse(incoming),
+    });
+    if (!(response instanceof Response)) throw new Error('Expected a fetch response');
+    expect(response.status).toBe(200);
+    expect(aiHqExportSchema.safeParse(await response.json()).success).toBe(true);
     expect(database.close).not.toHaveBeenCalled();
     await Promise.all([server.close(), server.close()]);
+    expect(shutdown).toHaveBeenCalledOnce();
+    expect(database.close).toHaveBeenCalledOnce();
+    await expect(database.db.get(sql`SELECT 1`)).rejects.toThrow();
+  });
+
+  it('closes the database and reports the same shutdown failure to every caller', async () => {
+    const database = trackDatabase();
+    const listener = createServer();
+    const failure = new Error('close failed');
+    vi.spyOn(listener, 'address').mockReturnValue({
+      address: '127.0.0.1',
+      family: 'IPv4',
+      port: 49152,
+    });
+    const shutdown = vi.spyOn(listener, 'close').mockImplementation((callback) => {
+      queueMicrotask(() => callback?.(failure));
+      return listener;
+    });
+    vi.mocked(serve).mockImplementationOnce(() => {
+      queueMicrotask(() => listener.emit('listening'));
+      return listener;
+    });
+
+    const server = await startServer({ port: 0, dbPath: ':memory:' });
+    const closing = server.close();
+    expect(server.close()).toBe(closing);
+    await expect(closing).rejects.toBe(failure);
     expect(shutdown).toHaveBeenCalledOnce();
     expect(database.close).toHaveBeenCalledOnce();
     await expect(database.db.get(sql`SELECT 1`)).rejects.toThrow();
