@@ -9,7 +9,7 @@ export interface MouseActions {
   pointerLeave(): void;
   /** A click without drag at a host-relative point: the store decides what it picks (FR-026). */
   clickAt(screenPoint: Point): void;
-  /** While the editor dialog is open no office gesture acts (FR-029). */
+  /** While a modal (agent editor, brand kit form, context dialog) is open no gesture acts (FR-029, 003 FR-030). */
   isModalOpen(): boolean;
 }
 
