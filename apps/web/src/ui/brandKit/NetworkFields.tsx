@@ -47,12 +47,11 @@ export function NetworkFields({ state, dispatch, issues }: NetworkFieldsProps) {
         Redes
       </h3>
       <div className="mt-2 space-y-3">
-        {NETWORKS.map(({ id, name, handleMax }) => (
+        {NETWORKS.map(({ id, name }) => (
           <NetworkGroup
             key={id}
             id={id}
             name={name}
-            handleMax={handleMax}
             state={state}
             dispatch={dispatch}
             status={completeness.networks[id]}
@@ -67,22 +66,13 @@ export function NetworkFields({ state, dispatch, issues }: NetworkFieldsProps) {
 interface NetworkGroupProps {
   readonly id: NetworkId;
   readonly name: string;
-  readonly handleMax: number;
   readonly state: DraftState;
   readonly dispatch: Dispatch<DraftAction>;
   readonly status: NetworkStatus;
   readonly messages: ReadonlyMap<string, string>;
 }
 
-function NetworkGroup({
-  id,
-  name,
-  handleMax,
-  state,
-  dispatch,
-  status,
-  messages,
-}: NetworkGroupProps) {
+function NetworkGroup({ id, name, state, dispatch, status, messages }: NetworkGroupProps) {
   const uid = useId();
   const profile = draftKit(state).networks[id];
   const base = `networks.${id}`;
@@ -96,6 +86,7 @@ function NetworkGroup({
       </p>
     ) : null;
   const formatErrors = [...messages].filter(([key]) => key.startsWith(`${base}.formats`));
+  const formatErrorIds = formatErrors.map((_, index) => `${uid}-formats-${index}`).join(' ');
 
   return (
     <fieldset className="rounded-lg border border-slate-700 p-3">
@@ -130,7 +121,6 @@ function NetworkGroup({
               type="text"
               className={INPUT}
               data-field={`${base}.handle`}
-              maxLength={handleMax + 1}
               value={profile.handle}
               onChange={(event) =>
                 dispatch({ type: 'setNetwork', network: id, patch: { handle: event.target.value } })
@@ -196,6 +186,7 @@ function NetworkGroup({
               <input
                 type="checkbox"
                 data-field={index === 0 ? `${base}.formats` : undefined}
+                aria-describedby={formatErrors.length ? formatErrorIds : undefined}
                 checked={profile.formats.includes(format)}
                 onChange={() => dispatch({ type: 'toggleFormat', network: id, format })}
               />
@@ -203,8 +194,8 @@ function NetworkGroup({
             </label>
           ))}
         </div>
-        {formatErrors.map(([key, message]) => (
-          <p key={key} className="mt-1 text-xs text-rose-300">
+        {formatErrors.map(([key, message], index) => (
+          <p key={key} id={`${uid}-formats-${index}`} className="mt-1 text-xs text-rose-300">
             {message}
           </p>
         ))}

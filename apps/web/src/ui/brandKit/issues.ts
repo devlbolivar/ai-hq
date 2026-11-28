@@ -17,6 +17,28 @@ export function messagesByPath(
   return map;
 }
 
+/** Codes whose message does not name the field: the path is shown in front (FR-028). */
+const UNNAMED = new Set([
+  'unknown_key',
+  'invalid_shape',
+  'missing_section',
+  'invalid_date',
+  'invalid_json',
+  'invalid_format',
+  'unknown_version',
+]);
+
+/** Text of an import or transport issue, with its path when the message alone does not say where. */
+export function issueText(issue: {
+  readonly path: IssuePath;
+  readonly code: string;
+  readonly message: string;
+}): string {
+  return UNNAMED.has(issue.code) && issue.path.length > 0
+    ? `${pathKey(issue.path)}: ${issue.message}`
+    : issue.message;
+}
+
 /** Messages of the items of a list, by index (`pillars.2` → 2). */
 export function itemMessages(
   messages: ReadonlyMap<string, string>,

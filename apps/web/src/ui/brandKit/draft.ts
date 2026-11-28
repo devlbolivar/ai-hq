@@ -27,6 +27,8 @@ export type AnyList = TextList | 'links' | 'languages';
 
 export type DraftAction =
   | { readonly type: 'hydrate'; readonly kit: BrandKit }
+  /** A save of `submitted` finished: edits made meanwhile are kept (they stay unsaved). */
+  | { readonly type: 'saved'; readonly submitted: BrandKit; readonly kit: BrandKit }
   | { readonly type: 'setText'; readonly field: TextField; readonly value: string }
   | {
       readonly type: 'setItem';
@@ -179,12 +181,16 @@ function reduceKit(kit: BrandKit, action: DraftAction): BrandKit {
       return withNetwork(kit, action.network, { formats });
     }
     case 'hydrate':
+    case 'saved':
       return action.kit;
   }
 }
 
 export function draftReducer(state: DraftState, action: DraftAction): DraftState {
   if (action.type === 'hydrate') return initDraft(action.kit);
+  if (action.type === 'saved') {
+    return state.kit === action.submitted ? initDraft(action.kit) : { ...state, saved: action.kit };
+  }
   const kit = reduceKit(state.kit, action);
   const frequencyText =
     action.type === 'setFrequency'

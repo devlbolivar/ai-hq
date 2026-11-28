@@ -3,6 +3,7 @@ import { useIsMutating } from '@tanstack/react-query';
 import { useImport, type StoredState } from '../../api/brandKit';
 import { ConfirmDialog } from './ConfirmDialog';
 import { checkImportFile } from './exchange';
+import { issueText } from './issues';
 import { BUTTON } from './styles';
 
 interface ImportJsonButtonProps {
@@ -50,7 +51,7 @@ export function ImportJsonButton({
       if (result.ok) {
         setOutcome({ kind: 'imported' });
         onImported?.(result.state);
-      } else setOutcome({ kind: 'errors', errors: result.issues.map((issue) => issue.message) });
+      } else setOutcome({ kind: 'errors', errors: result.issues.map(issueText) });
     } catch {
       setOutcome({ kind: 'errors', errors: ['No se pudo importar'] });
     }

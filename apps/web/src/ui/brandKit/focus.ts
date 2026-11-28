@@ -22,12 +22,14 @@ export function fieldTarget(ref: FieldRef, kit: BrandKit): string {
 export function focusField(root: HTMLElement | null, key: string) {
   const parts = key.split('.');
   for (let n = parts.length; n > 0; n--) {
-    const target = root?.querySelector<HTMLElement>(
-      `[data-field="${parts.slice(0, n).join('.')}"]`,
-    );
-    if (target) {
-      target.focus();
-      return;
+    const prefix = parts.slice(0, n).join('.');
+    // A list path ("languages") focuses its add control or first item.
+    for (const candidate of [prefix, `${prefix}.add`, `${prefix}.0`]) {
+      const target = root?.querySelector<HTMLElement>(`[data-field="${candidate}"]`);
+      if (target) {
+        target.focus();
+        return;
+      }
     }
   }
 }

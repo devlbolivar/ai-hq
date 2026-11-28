@@ -1,5 +1,6 @@
 import { aiHqExportSchema, IMPORT_MAX_BYTES, parseExportFile } from '@ai-hq/shared';
 import { ApiError, parseBody } from '../../api/client';
+import { issueText } from './issues';
 
 const FALLBACK_NAME = 'ai-hq-export.json';
 
@@ -47,7 +48,5 @@ export async function checkImportFile(file: File): Promise<ImportCheck> {
     return { ok: false, errors: ['Archivo demasiado grande (máximo 1 MB)'] };
   const text = await file.text();
   const parsed = parseExportFile(text);
-  return parsed.ok
-    ? { ok: true, text }
-    : { ok: false, errors: parsed.issues.map((issue) => issue.message) };
+  return parsed.ok ? { ok: true, text } : { ok: false, errors: parsed.issues.map(issueText) };
 }

@@ -106,7 +106,12 @@ function ContextDialog({ store, profile }: { store: OfficeStore; profile: AgentP
             onComplete={() => store.getState().openBrandKit('missing')}
             onRetry={load}
             onFix={() => store.getState().openBrandKit()}
-            importAction={<ImportJsonButton className={`${BUTTON} bg-slate-800 text-xs`} />}
+            importAction={
+              <ImportJsonButton
+                className={`${BUTTON} bg-slate-800 text-xs`}
+                onImported={(stored) => setUi(uiStateOf(stored))}
+              />
+            }
           />
         </div>
       ) : null}

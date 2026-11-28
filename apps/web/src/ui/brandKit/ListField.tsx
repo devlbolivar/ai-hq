@@ -16,6 +16,8 @@ export interface ListFieldProps {
   /** Error and warning texts by item index. */
   readonly errors?: ReadonlyMap<number, string>;
   readonly warnings?: ReadonlyMap<number, string>;
+  /** Error of the list itself (too many items), linked to its add button. */
+  readonly listError?: string | undefined;
   onChange(index: number, value: string): void;
   onAdd(): void;
   onRemove(index: number): void;
@@ -48,7 +50,6 @@ export function ListField(props: ListFieldProps) {
             'aria-invalid': error ? true : undefined,
             'aria-describedby': describedBy,
             'data-field': `${path}.${index}`,
-            maxLength,
             value,
             className: INPUT,
             onChange: (event: { target: { value: string } }) =>
@@ -58,7 +59,7 @@ export function ListField(props: ListFieldProps) {
             <li key={index}>
               <div className="flex items-start gap-1">
                 <div className="flex-1">
-                  {multiline ? (
+                  {multiline || value.includes('\n') ? (
                     <textarea rows={2} {...fieldProps} />
                   ) : (
                     <input type="text" {...fieldProps} />
@@ -108,9 +109,15 @@ export function ListField(props: ListFieldProps) {
           );
         })}
       </ol>
+      {props.listError ? (
+        <p id={`${id}-list-error`} className="mt-1 text-xs text-rose-300">
+          {props.listError}
+        </p>
+      ) : null}
       <button
         type="button"
         className={`${SMALL_BUTTON} mt-2`}
+        aria-describedby={props.listError ? `${id}-list-error` : undefined}
         data-field={`${path}.add`}
         disabled={items.length >= max}
         onClick={props.onAdd}

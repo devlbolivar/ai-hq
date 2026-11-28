@@ -1,5 +1,5 @@
-import { useId, type ReactNode } from 'react';
-import { BRAND_LIMITS, LANGUAGES, type LanguageId } from '@ai-hq/domain';
+import { useId } from 'react';
+import { LANGUAGES, type LanguageId } from '@ai-hq/domain';
 import { draftKit, LIST_MAX, type DraftAction, type DraftState } from './draft';
 import { itemMessages } from './issues';
 import { BUTTON, INPUT } from './styles';
@@ -36,21 +36,6 @@ export function CompletenessStatus({
   );
 }
 
-export function ListSection({
-  error,
-  children,
-}: {
-  error: string | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <div>
-      {children}
-      {error ? <p className="mt-1 text-xs text-rose-300">{error}</p> : null}
-    </div>
-  );
-}
-
 export interface TextFieldProps {
   readonly label: string;
   readonly path: string;
@@ -74,7 +59,6 @@ export function TextField({
   const props = {
     id,
     value,
-    maxLength: max,
     className: INPUT,
     'data-field': path,
     'aria-invalid': error ? true : undefined,
@@ -86,7 +70,11 @@ export function TextField({
       <label htmlFor={id} className="text-sm text-slate-200">
         {label}
       </label>
-      {multiline ? <textarea rows={3} {...props} /> : <input type="text" {...props} />}
+      {multiline || value.includes('\n') ? (
+        <textarea rows={3} {...props} />
+      ) : (
+        <input type="text" {...props} />
+      )}
       <p id={`${id}-count`} className="text-right text-xs text-slate-400">
         {value.length}/{max}
       </p>
@@ -117,7 +105,7 @@ export function LinksField({
       <ol className="mt-1 space-y-2">
         {links.map((link, index) => {
           const name = `Link ${index + 1}`;
-          const part = (key: 'url' | 'label', label: string, max: number) => {
+          const part = (key: 'url' | 'label', label: string) => {
             const error = errors.get(`links.${index}.${key}`);
             const errorId = `${id}-${index}-${key}`;
             return (
@@ -127,7 +115,6 @@ export function LinksField({
                   aria-label={`${name}: ${label}`}
                   data-field={`links.${index}.${key}`}
                   className={INPUT}
-                  maxLength={max}
                   value={link[key]}
                   aria-invalid={error ? true : undefined}
                   aria-describedby={error ? errorId : undefined}
@@ -145,8 +132,8 @@ export function LinksField({
           };
           return (
             <li key={index} className="flex items-start gap-1">
-              {part('url', 'dirección', BRAND_LIMITS.linkUrl)}
-              {part('label', 'etiqueta', BRAND_LIMITS.linkLabel)}
+              {part('url', 'dirección')}
+              {part('label', 'etiqueta')}
               <button
                 type="button"
                 className={small}
@@ -178,11 +165,14 @@ export function LinksField({
         })}
       </ol>
       {errors.get('links') ? (
-        <p className="mt-1 text-xs text-rose-300">{errors.get('links')}</p>
+        <p id={`${id}-list-error`} className="mt-1 text-xs text-rose-300">
+          {errors.get('links')}
+        </p>
       ) : null}
       <button
         type="button"
         className={`${small} mt-2`}
+        aria-describedby={errors.get('links') ? `${id}-list-error` : undefined}
         data-field="links.add"
         disabled={links.length >= LIST_MAX.links}
         onClick={() => onChange({ type: 'addItem', list: 'links' })}
@@ -202,6 +192,7 @@ export function LanguagesField({
   errors: ReadonlyMap<string, string>;
   onChange(action: DraftAction): void;
 }) {
+  const id = useId();
   const small = `${BUTTON} px-2 py-1 text-xs`;
   const nameOf = (id: string) => LANGUAGES.find((language) => language.id === id)?.name ?? id;
   const available = LANGUAGES.filter((language) => !languages.includes(language.id));
@@ -254,12 +245,15 @@ export function LanguagesField({
         })}
       </ol>
       {errors.get('languages') ? (
-        <p className="mt-1 text-xs text-rose-300">{errors.get('languages')}</p>
+        <p id={`${id}-list-error`} className="mt-1 text-xs text-rose-300">
+          {errors.get('languages')}
+        </p>
       ) : null}
       <label className="mt-2 block text-xs">
         Añadir idioma
         <select
           className={INPUT}
+          aria-describedby={errors.get('languages') ? `${id}-list-error` : undefined}
           data-field="languages.add"
           value=""
           disabled={available.length === 0 || languages.length >= LIST_MAX.languages}

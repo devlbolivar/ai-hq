@@ -1,4 +1,5 @@
 import {
+  isCancelledError,
   useMutation,
   useQuery,
   useQueryClient,
@@ -53,7 +54,31 @@ export function useBrandKit(): UseQueryResult<BrandKitResponse> {
 export function useRefreshBrandKit(): () => Promise<BrandKitResponse> {
   const client = useQueryClient();
   return () =>
-    client.fetchQuery({ queryKey: BRAND_KIT_QUERY_KEY, queryFn: fetchBrandKit, staleTime: 0 });
+    client
+      .fetchQuery({ queryKey: BRAND_KIT_QUERY_KEY, queryFn: fetchBrandKit, staleTime: 0 })
+      .catch((error: unknown) => {
+        if (!isCancelledError(error)) throw error;
+        // A save or import cancels in-flight reads, then writes its state to the cache: wait for it.
+        return nextCachedState(client, error);
+      });
+}
+
+const CACHE_WAIT_MS = 5000;
+
+function nextCachedState(client: QueryClient, cancelled: unknown): Promise<BrandKitResponse> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      unsubscribe();
+      reject(cancelled);
+    }, CACHE_WAIT_MS);
+    const unsubscribe = client.getQueryCache().subscribe((event) => {
+      if (event.query.queryHash !== JSON.stringify(BRAND_KIT_QUERY_KEY)) return;
+      if (event.type !== 'updated' || event.action.type !== 'success') return;
+      clearTimeout(timer);
+      unsubscribe();
+      resolve(event.query.state.data as BrandKitResponse);
+    });
+  });
 }
 
 export function brandKitUiState(query: UseQueryResult<BrandKitResponse>): BrandKitUiState {

@@ -36,7 +36,7 @@ import {
 import { itemMessages, messagesByPath, pathKey } from './issues';
 import { downloadExport } from './exchange';
 import { ImportJsonButton } from './ImportJsonButton';
-import { CompletenessStatus, LanguagesField, LinksField, ListSection, TextField } from './fields';
+import { CompletenessStatus, LanguagesField, LinksField, TextField } from './fields';
 import { fieldTarget, focusField } from './focus';
 import { ListField } from './ListField';
 import { NetworkFields } from './NetworkFields';
@@ -211,9 +211,10 @@ function BrandKitForm({ initial, focusMissing, onDirtyChange, onClose }: BrandKi
       return;
     }
     try {
-      const result = await save.mutateAsync(kit);
+      const submitted = kit;
+      const result = await save.mutateAsync(submitted);
       if (result.ok) {
-        dispatch({ type: 'hydrate', kit: result.state.brandKit });
+        dispatch({ type: 'saved', submitted, kit: result.state.brandKit });
         setShowErrors(false);
         setServerIssues(null);
         setSaveStatus('saved');
@@ -246,30 +247,29 @@ function BrandKitForm({ initial, focusMissing, onDirtyChange, onClose }: BrandKi
     maxLength: number,
     multiline = false,
   ) => (
-    <ListSection error={errors.get(listKey)}>
-      <ListField
-        label={label}
-        itemLabel={itemLabel}
-        addLabel={addLabel}
-        path={listKey}
-        items={
-          listKey === 'voice.doExamples'
-            ? kit.voice.doExamples
-            : listKey === 'voice.dontExamples'
-              ? kit.voice.dontExamples
-              : kit[listKey]
-        }
-        max={LIST_MAX[listKey]}
-        maxLength={maxLength}
-        multiline={multiline}
-        errors={itemMessages(errors, listKey)}
-        warnings={itemMessages(warnings, listKey)}
-        onChange={(index, value) => change({ type: 'setItem', list: listKey, index, value })}
-        onAdd={() => change({ type: 'addItem', list: listKey })}
-        onRemove={(index) => change({ type: 'removeItem', list: listKey, index })}
-        onMove={(index, delta) => change({ type: 'moveItem', list: listKey, index, delta })}
-      />
-    </ListSection>
+    <ListField
+      label={label}
+      itemLabel={itemLabel}
+      addLabel={addLabel}
+      path={listKey}
+      items={
+        listKey === 'voice.doExamples'
+          ? kit.voice.doExamples
+          : listKey === 'voice.dontExamples'
+            ? kit.voice.dontExamples
+            : kit[listKey]
+      }
+      max={LIST_MAX[listKey]}
+      maxLength={maxLength}
+      multiline={multiline}
+      errors={itemMessages(errors, listKey)}
+      warnings={itemMessages(warnings, listKey)}
+      listError={errors.get(listKey)}
+      onChange={(index, value) => change({ type: 'setItem', list: listKey, index, value })}
+      onAdd={() => change({ type: 'addItem', list: listKey })}
+      onRemove={(index) => change({ type: 'removeItem', list: listKey, index })}
+      onMove={(index, delta) => change({ type: 'moveItem', list: listKey, index, delta })}
+    />
   );
 
   return (
