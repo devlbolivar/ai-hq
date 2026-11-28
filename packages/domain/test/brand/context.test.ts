@@ -9,7 +9,7 @@ import {
   canGenerate,
   generationMissing,
 } from '../../src/brand/context';
-import type { BrandKit } from '../../src/brand/types';
+import type { BrandKit, LanguageId } from '../../src/brand/types';
 
 const kit: BrandKit = {
   ...EMPTY_BRAND_KIT,
@@ -150,6 +150,35 @@ describe('buildAgentContext', () => {
     expect(buildAgentContext(kit, systemPrompt)).toEqual({
       ok: true,
       text: [ZERO_INVENTION_RULE, block, 'Edita.'].join('\n\n'),
+    });
+  });
+
+  it('uses the raw language ID when a complete draft includes an unknown language', () => {
+    const draft = { ...kit, languages: ['ru' as LanguageId, 'es'] as const };
+    const expectedBlock = block.replace(
+      'Idiomas: Español (principal), Inglés',
+      'Idiomas: ru (principal), Español',
+    );
+
+    expect(buildAgentContext(draft, 'Edita.')).toEqual({
+      ok: true,
+      text: [ZERO_INVENTION_RULE, expectedBlock, 'Edita.'].join('\n\n'),
+    });
+  });
+
+  it('uses the raw objective when a complete draft has an objective with surrounding spaces', () => {
+    const draft: BrandKit = {
+      ...kit,
+      networks: {
+        ...kit.networks,
+        instagram: { ...kit.networks.instagram, objective: ' community ' as 'community' },
+      },
+    };
+    const expectedBlock = block.replace('objetivo Comunidad;', 'objetivo  community ;');
+
+    expect(buildAgentContext(draft, 'Edita.')).toEqual({
+      ok: true,
+      text: [ZERO_INVENTION_RULE, expectedBlock, 'Edita.'].join('\n\n'),
     });
   });
 

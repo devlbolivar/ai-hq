@@ -57,6 +57,11 @@ function checkRule(value: string, report: Report): void {
   }
 }
 
+function checkTrimmedText(value: string, max: number, report: Report): void {
+  checkLength(value, max, report);
+  checkRule(value, report);
+}
+
 interface ListRules {
   readonly maxItems: number;
   readonly maxLength?: number;
@@ -76,11 +81,6 @@ export function validateBrandKit(kit: BrandKit): readonly BrandKitIssue[] {
     (code, reason) => {
       issues.push({ path, code, message: name + ': ' + reason });
     };
-  const checkText = (raw: string, max: number, report: Report): void => {
-    const value = raw.trim();
-    checkLength(value, max, report);
-    checkRule(value, report);
-  };
 
   function checkList(
     items: readonly string[],
@@ -103,10 +103,10 @@ export function validateBrandKit(kit: BrandKit): readonly BrandKitIssue[] {
     });
   }
 
-  checkText(kit.niche, LIMITS.niche, at(['niche'], 'Nicho'));
-  checkText(kit.audience, LIMITS.audience, at(['audience'], 'Audiencia'));
-  checkText(
-    kit.voice.description,
+  checkTrimmedText(kit.niche.trim(), LIMITS.niche, at(['niche'], 'Nicho'));
+  checkTrimmedText(kit.audience.trim(), LIMITS.audience, at(['audience'], 'Audiencia'));
+  checkTrimmedText(
+    kit.voice.description.trim(),
     LIMITS.voiceDescription,
     at(['voice', 'description'], 'Voz y tono: descripción'),
   );
@@ -155,7 +155,7 @@ export function validateBrandKit(kit: BrandKit): readonly BrandKitIssue[] {
       );
     }
     checkRule(url, report);
-    checkText(label, LIMITS.linkLabel, at(['links', index, 'label'], name + ', etiqueta'));
+    checkTrimmedText(label, LIMITS.linkLabel, at(['links', index, 'label'], name + ', etiqueta'));
   });
 
   checkList(kit.languages, ['languages'], 'Idiomas', 'Idioma', {
@@ -170,11 +170,11 @@ export function validateBrandKit(kit: BrandKit): readonly BrandKitIssue[] {
   for (const { id, name, handleMax } of NETWORKS) {
     const { handle, objective, frequency, formats } = kit.networks[id];
     const path = ['networks', id];
-    const trimmed = handle.trim();
-    const username = trimmed.replace(/^@/, '');
+    const trimmedHandle = handle.trim();
+    const username = trimmedHandle.replace(/^@/, '');
     const reportHandle = at([...path, 'handle'], name + ': handle');
     if (
-      trimmed &&
+      trimmedHandle &&
       (username.length > handleMax ||
         !HANDLE_CHARACTERS[id].test(username) ||
         !/[A-Za-z0-9]/.test(username))
@@ -186,7 +186,7 @@ export function validateBrandKit(kit: BrandKit): readonly BrandKitIssue[] {
           ' caracteres permitidos, con al menos una letra sin acento o un dígito.',
       );
     }
-    checkRule(trimmed, reportHandle);
+    checkRule(trimmedHandle, reportHandle);
 
     if (objective !== null) {
       const value = objective.trim();
