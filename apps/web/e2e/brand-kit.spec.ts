@@ -477,3 +477,48 @@ test.describe('US4 — comprobar qué sabe cada agente de mi marca', () => {
     await expect(dialog.getByRole('textbox', { name: 'Contexto para la IA' })).toHaveCount(0);
   });
 });
+
+test.describe('US5 — exportar e importar mi brand kit', () => {
+  test('export, change the niche, import the file: the original kit is back (US5-1, US5-3, FR-029)', async ({
+    page,
+    request,
+  }) => {
+    await putBrandKit(request, FULL_KIT);
+    await openBrandKit(page);
+    const dialog = brandKitDialog(page);
+    const downloading = page.waitForEvent('download');
+    await dialog.getByRole('button', { name: 'Exportar JSON' }).click();
+    const download = await downloading;
+    expect(download.suggestedFilename()).toMatch(/^ai-hq-export-\d{4}-\d{2}-\d{2}\.json$/);
+    const file = await download.path();
+
+    await dialog.getByRole('textbox', { name: 'Nicho' }).fill('Otro nicho');
+    await saveBrandKit(page);
+
+    await dialog.locator('input[type="file"]').setInputFiles(file);
+    await page
+      .getByRole('alertdialog', { name: '¿Sustituir el brand kit actual?' })
+      .getByRole('button', { name: 'Confirmar' })
+      .click();
+    await expect(dialog.getByText('Brand kit importado')).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: 'Nicho' })).toHaveValue(FULL_KIT.niche);
+    expect(await savedBrandKit(request)).toMatchObject({ state: 'stored', brandKit: FULL_KIT });
+  });
+
+  test('an invalid file shows its errors and changes nothing (US5-4)', async ({
+    page,
+    request,
+  }) => {
+    const before = await savedBrandKit(request);
+    await openBrandKit(page);
+    const dialog = brandKitDialog(page);
+    await dialog.locator('input[type="file"]').setInputFiles({
+      name: 'notas.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('esto no es un export'),
+    });
+    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    expect(await savedBrandKit(request)).toEqual(before);
+  });
+});
