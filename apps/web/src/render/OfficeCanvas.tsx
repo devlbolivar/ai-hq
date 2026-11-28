@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { brandKitStatusFromCache } from '../api/brandKit';
 import { Application, Container, Graphics, type Ticker } from 'pixi.js';
 import {
   agentColorHex,
@@ -201,13 +203,16 @@ function applyCamera(root: Container, camera: Camera): void {
  */
 export function OfficeCanvas({ store = officeStore }: { store?: OfficeStore }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
 
     const app = new Application();
-    const hook = installTestHook(window, store, import.meta.env);
+    const hook = installTestHook(window, store, import.meta.env, {
+      brandKitState: () => brandKitStatusFromCache(queryClient),
+    });
     let disposed = false;
     let initialized = false;
     let unsubscribe = () => {};
@@ -275,7 +280,7 @@ export function OfficeCanvas({ store = officeStore }: { store?: OfficeStore }) {
       hook?.dispose();
       if (initialized) app.destroy(true, { children: true });
     };
-  }, [store]);
+  }, [store, queryClient]);
 
   return <div ref={hostRef} className="absolute inset-0 touch-none overflow-hidden select-none" />;
 }

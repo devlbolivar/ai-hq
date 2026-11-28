@@ -36,6 +36,15 @@ export interface AgentSnapshot {
   readonly celebrating: boolean;
 }
 
+/** UI state of the brand kit (003, data-model "Estado del brand kit en la web"). */
+export type BrandKitStatus =
+  'loading' | 'missing' | 'incomplete' | 'complete' | 'invalid' | 'read_error';
+
+/** Readers the app gives the hook from outside the office store. */
+export interface TestHookSources {
+  readonly brandKitState?: () => BrandKitStatus;
+}
+
 /** Scene snapshot and controls for e2e tests (contracts/ui-contract.md). */
 export interface AIHQTestHook {
   readonly ready: boolean;
@@ -59,6 +68,8 @@ export interface AIHQTestHook {
   readonly ringFor: string | null;
   /** The agent editor dialog is open. */
   readonly editorOpen: boolean;
+  /** Brand kit UI state (003), so e2e can wait for it without reading texts. */
+  brandKitState(): BrandKitStatus;
   /** Screen position of the center of an agent's body. */
   agentToScreen(id: string): Point;
   readonly test: {
@@ -108,6 +119,7 @@ export function installTestHook(
   target: Window,
   store: OfficeStore,
   env: TestHookEnv,
+  sources: TestHookSources = {},
 ): TestHookControls | null {
   if (!shouldExposeTestHook(env)) return null;
 
@@ -218,6 +230,7 @@ export function installTestHook(
     get selection(): Selection {
       return store.getState().selection;
     },
+    brandKitState: () => sources.brandKitState?.() ?? 'loading',
     get editorOpen() {
       return store.getState().editor !== null;
     },

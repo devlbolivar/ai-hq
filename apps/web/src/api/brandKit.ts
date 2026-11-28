@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 import type { BrandKit } from '@ai-hq/domain';
 import {
   brandKitResponseSchema,
@@ -114,4 +120,16 @@ export function useImport() {
       ),
     onSuccess: writeToCache,
   });
+}
+
+/** UI status from the cache, for the e2e test hook (it lives outside React). */
+export function brandKitStatusFromCache(client: QueryClient): BrandKitUiState['status'] {
+  const query = client.getQueryState<BrandKitResponse>(BRAND_KIT_QUERY_KEY);
+  if (!query || (query.data === undefined && query.status === 'pending')) return 'loading';
+  if (query.status === 'error') return 'read_error';
+  const data = query.data;
+  if (!data) return 'loading';
+  if (data.state === 'missing') return 'missing';
+  if (data.state === 'invalid') return 'invalid';
+  return data.completeness.complete ? 'complete' : 'incomplete';
 }

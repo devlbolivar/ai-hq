@@ -82,6 +82,7 @@ describe('installTestHook', () => {
         'test',
         'ringFor',
         'editorOpen',
+        'brandKitState',
       ].sort(),
     );
     expect(hook.ready).toBe(false);
