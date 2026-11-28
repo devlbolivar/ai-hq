@@ -1,4 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
@@ -9,7 +11,8 @@ import { SECRET_SENTINEL } from './support/secrets';
  * `ANTHROPIC_API_KEY` and `AI_HQ_SECRET_SENTINEL` (playwright.config.ts), so any leak through
  * `define`, `import.meta.env` or a server import would put it in `dist/` (research R10a).
  */
-const DIST = fileURLToPath(new URL('../dist', import.meta.url));
+const WEB = fileURLToPath(new URL('..', import.meta.url));
+const DIST = join(WEB, 'dist');
 
 function filesUnder(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
@@ -17,9 +20,35 @@ function filesUnder(dir: string): string[] {
   );
 }
 
-test('the client bundle does not contain the secret sentinel', () => {
-  const files = filesUnder(DIST);
+function leaksIn(dir: string): string[] {
+  const files = filesUnder(dir);
   expect(files.some((file) => file.endsWith('.js'))).toBe(true);
-  const leaks = files.filter((file) => readFileSync(file, 'latin1').includes(SECRET_SENTINEL));
-  expect(leaks).toEqual([]);
+  return files.filter((file) => readFileSync(file, 'latin1').includes(SECRET_SENTINEL));
+}
+
+test('the e2e client bundle does not contain the secret sentinel', () => {
+  expect(leaksIn(DIST)).toEqual([]);
+});
+
+test('the production client bundle does not contain the secret sentinel either', () => {
+  test.setTimeout(180_000);
+  const out = mkdtempSync(join(tmpdir(), 'ai-hq-prod-bundle-'));
+  try {
+    execFileSync(
+      join(WEB, 'node_modules', '.bin', 'vite'),
+      ['build', '--outDir', out, '--emptyOutDir'],
+      {
+        cwd: WEB,
+        env: {
+          ...process.env,
+          ANTHROPIC_API_KEY: SECRET_SENTINEL,
+          AI_HQ_SECRET_SENTINEL: SECRET_SENTINEL,
+        },
+        stdio: 'pipe',
+      },
+    );
+    expect(leaksIn(out)).toEqual([]);
+  } finally {
+    rmSync(out, { recursive: true, force: true });
+  }
 });
