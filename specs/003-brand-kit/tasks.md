@@ -171,8 +171,8 @@ guardar, desaparece (US3).
 **Independent Test**: con un kit completo, el contexto de los 6 agentes tiene la regla una vez, el
 bloque una vez y su prompt (US4).
 
-- [ ] T061 [US4] RED: tests in `apps/web/test/ui/AgentContextDialog.test.tsx` and `apps/web/test/ui/AgentPanel.test.tsx` — "Ver contexto" opens `dialog` "Contexto de Nombre" with a read-only "Contexto para la IA" textbox equal to `buildAgentContext(kit, systemPrompt)` (refetch on open; session prompt after an edit); blocked → `BlockedReason`; "Completar brand kit" closes the context and opens the form; `Esc` and "Cerrar" close (US4-1–US4-5; FR-018–FR-021)
-- [ ] T062 [US4] GREEN: implement `apps/web/src/ui/AgentContextDialog.tsx`, add "Ver contexto" to `apps/web/src/ui/AgentPanel.tsx`, mount the dialog in `apps/web/src/App.tsx`
+- [x] T061 [US4] RED: tests in `apps/web/test/ui/AgentContextDialog.test.tsx` and `apps/web/test/ui/AgentPanel.test.tsx` — "Ver contexto" opens `dialog` "Contexto de Nombre" with a read-only "Contexto para la IA" textbox equal to `buildAgentContext(kit, systemPrompt)` (refetch on open; session prompt after an edit); blocked → `BlockedReason`; "Completar brand kit" closes the context and opens the form; `Esc` and "Cerrar" close (US4-1–US4-5; FR-018–FR-021)
+- [x] T062 [US4] GREEN: implement `apps/web/src/ui/AgentContextDialog.tsx`, add "Ver contexto" to `apps/web/src/ui/AgentPanel.tsx`, mount the dialog in `apps/web/src/App.tsx`
 - [ ] T063 [US4] E2E in `apps/web/e2e/brand-kit.spec.ts`: with a complete kit (set through the API), open the context of the Copywriter and of the Head of Marketing: rule, block and their own prompt in that order, no inactive or unavailable network; with an incomplete kit the context shows the blocked reason (US4)
 
 ---

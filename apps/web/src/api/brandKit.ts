@@ -59,7 +59,11 @@ export function useRefreshBrandKit(): () => Promise<BrandKitResponse> {
 export function brandKitUiState(query: UseQueryResult<BrandKitResponse>): BrandKitUiState {
   if (query.isPending) return { status: 'loading' };
   if (query.isError) return { status: 'read_error' };
-  const data = query.data;
+  return uiStateOf(query.data);
+}
+
+/** UI state of a successful read. */
+export function uiStateOf(data: BrandKitResponse): BrandKitUiState {
   if (data.state === 'missing') return { status: 'missing' };
   if (data.state === 'invalid') return { status: 'invalid', issues: data.issues };
   return { status: data.completeness.complete ? 'complete' : 'incomplete', stored: data };

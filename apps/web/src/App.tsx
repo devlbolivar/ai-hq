@@ -4,6 +4,7 @@ import { OfficeCanvas } from './render/OfficeCanvas';
 import { BrandKitButton } from './ui/brandKit/BrandKitButton';
 import { BrandKitDialog } from './ui/brandKit/BrandKitDialog';
 import { GenerationNotice } from './ui/brandKit/GenerationNotice';
+import { AgentContextDialog } from './ui/AgentContextDialog';
 import { AgentEditor } from './ui/AgentEditor';
 import { AgentPanel } from './ui/AgentPanel';
 import { DebugToggle } from './ui/DebugToggle';
@@ -38,6 +39,7 @@ export function App({ queryClient }: { readonly queryClient?: QueryClient } = {}
         </div>
         <RecenterButton />
         <BrandKitDialog />
+        <AgentContextDialog />
       </main>
     </AppProviders>
   );
