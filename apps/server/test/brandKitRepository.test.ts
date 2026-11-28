@@ -69,6 +69,22 @@ describe('brand kit repository', () => {
     },
   );
 
+  it('reports both a malformed kit and a bad timestamp in the same row', async ({
+    onTestFinished,
+  }) => {
+    const { db, close } = openDatabase(':memory:');
+    onTestFinished(close);
+    await db.insert(brandKitTable).values({ id: 1, data: '{', updatedAt: 'ayer' });
+
+    expect(await createBrandKitRepository(db).read()).toEqual({
+      state: 'invalid',
+      issues: [
+        { code: 'invalid_json', path: [], message: expect.any(String) },
+        { code: 'invalid_date', path: ['updatedAt'], message: expect.any(String) },
+      ],
+    });
+  });
+
   it('restores the same state after reopening a file-backed database', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'ai-hq-kit-'));
     const path = join(directory, 'db.sqlite');

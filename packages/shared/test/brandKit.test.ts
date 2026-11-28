@@ -77,6 +77,24 @@ describe('brand kit transport', () => {
     });
   });
 
+  it('rejects a noncanonical kit in a stored response', () => {
+    const brandKit = { ...EMPTY_BRAND_KIT, niche: ' Café ' };
+    const result = storedStateSchema.safeParse({
+      state: 'stored',
+      brandKit,
+      completeness: evaluateCompleteness(brandKit),
+      updatedAt: '2026-11-28T01:02:03.000Z',
+    });
+
+    expect(result.error?.issues).toEqual([
+      {
+        code: 'custom',
+        path: ['brandKit'],
+        message: 'El brand kit debe ser válido y estar normalizado.',
+      },
+    ]);
+  });
+
   it('validates issues, completeness and stored state', () => {
     const completeness = evaluateCompleteness(EMPTY_BRAND_KIT);
     expect(completenessSchema.parse(completeness)).toEqual(completeness);

@@ -105,6 +105,18 @@ describe('export envelope', () => {
     });
   });
 
+  it.each([{ sections: null }, { sections: [] }, { sections: 'brandKit' }])(
+    'reports a missing kit when sections is $sections',
+    ({ sections }) => {
+      expect(parseExportFile(JSON.stringify({ ...emptyExport, sections }))).toEqual({
+        ok: false,
+        issues: [
+          { code: 'missing_section', path: ['sections', 'brandKit'], message: expect.any(String) },
+        ],
+      });
+    },
+  );
+
   it('normalizes valid imports and requires a strict response envelope', () => {
     const input = {
       ...emptyExport,
