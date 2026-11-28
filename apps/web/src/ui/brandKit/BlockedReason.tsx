@@ -33,7 +33,8 @@ function Collapsed({ label, items }: { label: string; items: readonly string[] }
       <summary className="cursor-pointer select-none">
         {label} ({items.length})
       </summary>
-      <ul className="mt-1 list-disc space-y-0.5 pl-4">
+      {/* Bounded so a long list scrolls instead of growing over the agent panel (FR-032). */}
+      <ul className="mt-1 max-h-32 list-disc space-y-0.5 overflow-y-auto pl-4">
         {items.map((item) => (
           <li key={item}>{item}</li>
         ))}
