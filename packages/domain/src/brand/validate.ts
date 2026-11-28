@@ -11,7 +11,10 @@ export function urlKey(url: string): string {
     .replace(
       WEB_ADDRESS,
       (_, scheme: string, authority: string, suffix?: string) =>
-        scheme.toLowerCase() + '://' + authority.toLowerCase() + (suffix ?? ''),
+        scheme.toLowerCase() +
+        '://' +
+        authority.replace(/^[^:]+/, (host) => host.toLowerCase()) +
+        (suffix ?? ''),
     );
 }
 
