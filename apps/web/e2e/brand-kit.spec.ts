@@ -59,6 +59,7 @@ test.describe('US1 — definir mi marca y guardarla', () => {
   test('fill every brand field, save and reload: same values in the same order (US1-2)', async ({
     page,
   }) => {
+    test.setTimeout(60_000); // fills about twenty fields one by one
     await openBrandKit(page);
     const dialog = brandKitDialog(page);
     await dialog.getByRole('textbox', { name: 'Audiencia' }).fill('Familias con poco tiempo');
@@ -139,12 +140,17 @@ test.describe('US1 — definir mi marca y guardarla', () => {
     const before = { paused: await paused(), selection: await selected() };
     const niche = brandKitDialog(page).getByRole('textbox', { name: 'Nicho' });
     await niche.focus();
+    await page.keyboard.press('End');
     await page.keyboard.press('Space');
     await page.keyboard.press('1');
+    // The keys write in the field…
+    await expect(niche).toHaveValue('Cocina vegana 1');
+    // …Tab moves the focus inside the form…
     await page.keyboard.press('Tab');
+    await expect(brandKitDialog(page).getByRole('textbox', { name: 'Audiencia' })).toBeFocused();
+    // …and none of them acts on the office.
     expect(await paused()).toBe(before.paused);
     expect(await selected()).toEqual(before.selection);
-    await niche.fill('Otro nicho');
     await page.keyboard.press('Escape');
     await expect(page.getByRole('alertdialog')).toBeVisible();
     await page.getByRole('button', { name: 'Confirmar' }).click();
