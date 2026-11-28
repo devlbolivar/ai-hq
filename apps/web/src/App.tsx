@@ -3,6 +3,7 @@ import { AppProviders } from './AppProviders';
 import { OfficeCanvas } from './render/OfficeCanvas';
 import { BrandKitButton } from './ui/brandKit/BrandKitButton';
 import { BrandKitDialog } from './ui/brandKit/BrandKitDialog';
+import { GenerationNotice } from './ui/brandKit/GenerationNotice';
 import { AgentEditor } from './ui/AgentEditor';
 import { AgentPanel } from './ui/AgentPanel';
 import { DebugToggle } from './ui/DebugToggle';
@@ -33,6 +34,7 @@ export function App({ queryClient }: { readonly queryClient?: QueryClient } = {}
           className="pointer-events-none absolute right-4 bottom-16 flex w-72 max-w-[18rem] flex-col items-end gap-2"
         >
           <BrandKitButton />
+          <GenerationNotice />
         </div>
         <RecenterButton />
         <BrandKitDialog />

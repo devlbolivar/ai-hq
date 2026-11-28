@@ -42,7 +42,7 @@ const notice = () => screen.queryByRole('region', { name: 'Generación bloqueada
 
 describe('GenerationNotice (US3, FR-013a, FR-015)', () => {
   it('loading: a text without actions while the first read is pending', async () => {
-    let release: () => void = () => undefined;
+    let release: (() => void) | null = null;
     server.use(
       http.get('/api/brand-kit', async () => {
         await new Promise<void>((resolve) => (release = resolve));
@@ -52,7 +52,8 @@ describe('GenerationNotice (US3, FR-013a, FR-015)', () => {
     renderOffice();
     expect(within(notice()!).getByText('Cargando brand kit…')).toBeTruthy();
     expect(within(notice()!).queryAllByRole('button')).toEqual([]);
-    release();
+    await waitFor(() => expect(release).not.toBeNull());
+    release!();
     await screen.findByText('Generación bloqueada: crea tu brand kit');
   });
 
