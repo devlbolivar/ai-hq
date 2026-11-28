@@ -118,6 +118,25 @@ describe('export envelope', () => {
     expect(aiHqExportSchema.safeParse({ ...emptyExport, sections: {} }).success).toBe(false);
   });
 
+  it('reports every issue for a malformed list within the byte limit', () => {
+    const count = 150_000;
+    const text = JSON.stringify({
+      ...emptyExport,
+      sections: {
+        brandKit: { ...EMPTY_BRAND_KIT, pillars: Array.from({ length: count }, () => 0) },
+      },
+    });
+    expect(text.length).toBeLessThan(IMPORT_MAX_BYTES);
+    const result = parseExportFile(text);
+    expect(result.ok).toBe(false);
+    if (result.ok) throw new Error('Expected an invalid export');
+    expect(result.issues).toHaveLength(count);
+    expect(result.issues.at(-1)).toMatchObject({
+      code: 'invalid_shape',
+      path: ['sections', 'brandKit', 'pillars', count - 1],
+    });
+  });
+
   it('preserves all fields at the limits including profiles on inactive networks', () => {
     const payload = {
       format: EXPORT_FORMAT,
