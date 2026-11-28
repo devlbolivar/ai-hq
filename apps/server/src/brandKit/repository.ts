@@ -65,18 +65,16 @@ export function createBrandKitRepository(db: SqliteRemoteDatabase): BrandKitRepo
       if (!row) return { state: 'missing' };
 
       const kit = readKit(row.data);
-      const validDate = dateTimeSchema.safeParse(row.updatedAt).success;
-      if (kit.ok && validDate) return storedState(kit.brandKit, row.updatedAt);
-
-      const issues = kit.ok ? [] : kit.issues;
-      if (!validDate) {
-        issues.push({
+      if (!dateTimeSchema.safeParse(row.updatedAt).success) {
+        const dateIssue: Issue = {
           path: ['updatedAt'],
           code: 'invalid_date',
           message: 'La fecha de guardado debe estar en formato ISO 8601.',
-        });
+        };
+        return { state: 'invalid', issues: kit.ok ? [dateIssue] : [...kit.issues, dateIssue] };
       }
-      return { state: 'invalid', issues };
+      if (!kit.ok) return { state: 'invalid', issues: kit.issues };
+      return storedState(kit.brandKit, row.updatedAt);
     },
 
     async save(brandKit, updatedAt) {

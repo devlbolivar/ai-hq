@@ -72,8 +72,9 @@ export function parseExportFile(text: string): { ok: true; export: AiHqExport } 
     for (const issue of kit.issues) {
       issues.push({ ...issue, path: ['sections', 'brandKit', ...issue.path] });
     }
+    return { ok: false, issues };
   }
-  if (!exportedAt.success || !kit.ok || issues.length > 0) return { ok: false, issues };
+  if (!exportedAt.success || issues.length > 0) return { ok: false, issues };
 
   return {
     ok: true,
