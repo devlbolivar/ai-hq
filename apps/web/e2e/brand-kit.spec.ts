@@ -408,7 +408,8 @@ test.describe('US3 — saber si la generación está bloqueada y por qué', () =
 
 test.describe('US4 — comprobar qué sabe cada agente de mi marca', () => {
   const contextOf = async (page: Page, key: string, name: string) => {
-    await page.keyboard.press(key);
+    // The team card selects the agent wherever the focus is (number keys do not act on a button).
+    await page.getByRole('button', { name: new RegExp(`^${key}\\. ${name} —`) }).click();
     await page
       .getByRole('region', { name: 'Agente seleccionado' })
       .getByRole('button', { name: 'Ver contexto' })

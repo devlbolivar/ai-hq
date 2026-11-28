@@ -173,7 +173,7 @@ bloque una vez y su prompt (US4).
 
 - [x] T061 [US4] RED: tests in `apps/web/test/ui/AgentContextDialog.test.tsx` and `apps/web/test/ui/AgentPanel.test.tsx` — "Ver contexto" opens `dialog` "Contexto de Nombre" with a read-only "Contexto para la IA" textbox equal to `buildAgentContext(kit, systemPrompt)` (refetch on open; session prompt after an edit); blocked → `BlockedReason`; "Completar brand kit" closes the context and opens the form; `Esc` and "Cerrar" close (US4-1–US4-5; FR-018–FR-021)
 - [x] T062 [US4] GREEN: implement `apps/web/src/ui/AgentContextDialog.tsx`, add "Ver contexto" to `apps/web/src/ui/AgentPanel.tsx`, mount the dialog in `apps/web/src/App.tsx`
-- [ ] T063 [US4] E2E in `apps/web/e2e/brand-kit.spec.ts`: with a complete kit (set through the API), open the context of the Copywriter and of the Head of Marketing: rule, block and their own prompt in that order, no inactive or unavailable network; with an incomplete kit the context shows the blocked reason (US4)
+- [x] T063 [US4] E2E in `apps/web/e2e/brand-kit.spec.ts`: with a complete kit (set through the API), open the context of the Copywriter and of the Head of Marketing: rule, block and their own prompt in that order, no inactive or unavailable network; with an incomplete kit the context shows the blocked reason (US4)
 
 ---
 
@@ -185,7 +185,7 @@ bloque una vez y su prompt (US4).
 
 - [x] T064 [US5] RED: exchange tests in `apps/web/test/ui/brandKit/exchange.test.tsx` (MSW) — "Exportar JSON" downloads `ai-hq-export-AAAA-MM-DD.json` and warns when there are unsaved changes; "Importar JSON": file > 1 MB rejected before reading; `parseExportFile` errors listed without confirmation; valid file → confirmation (mentions unsaved changes) → `POST /api/import` → "Brand kit importado", form hydrated, notice updated; cancel changes nothing; server 400 errors listed; "Importar JSON" from `BlockedReason` in the `invalid` state (notice and context) runs the same validation and confirmation (US5-1–US5-6; FR-015, FR-027–FR-029)
 - [x] T065 [US5] GREEN: implement `apps/web/src/ui/brandKit/exchange.ts` (download, file reading, size check) and the export/import buttons in `BrandKitDialog.tsx` using `useImport`, plus an `ImportJsonButton` reused by `BlockedReason` (ui-contract, estado `invalid`)
-- [ ] T066 [US5] E2E in `apps/web/e2e/brand-kit.spec.ts`: export (download event and file name), change the niche and save, import the downloaded file and confirm → original niche back; import an invalid file → errors and nothing changes (US5)
+- [x] T066 [US5] E2E in `apps/web/e2e/brand-kit.spec.ts`: export (download event and file name), change the niche and save, import the downloaded file and confirm → original niche back; import an invalid file → errors and nothing changes (US5)
 
 ---
 
