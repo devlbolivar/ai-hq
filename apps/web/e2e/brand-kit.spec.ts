@@ -1,4 +1,14 @@
 import { expect, test } from '@playwright/test';
+import {
+  addItem,
+  brandKitDialog,
+  FULL_KIT,
+  openBrandKit,
+  putBrandKit,
+  saveBrandKit,
+  savedBrandKit,
+} from './support/brandKit';
+import { readSelection } from './support/hook';
 
 /**
  * Brand kit e2e (003). Project `brand-kit`: runs after `chromium` against the same server, so the
@@ -12,5 +22,254 @@ test.describe('brand kit', () => {
     const response = await request.get('/api/brand-kit');
     expect(response.status()).toBe(200);
     expect(await response.json()).toEqual({ state: 'missing' });
+  });
+});
+
+test.describe('US1 — definir mi marca y guardarla', () => {
+  test('first run: empty form, "Incompleto" and what is missing (US1-1)', async ({ page }) => {
+    await openBrandKit(page);
+    const dialog = brandKitDialog(page);
+    await expect(dialog.getByRole('textbox', { name: 'Nicho' })).toHaveValue('');
+    const status = dialog.getByRole('status', { name: 'Estado del brand kit' });
+    await expect(status.getByText('Incompleto')).toBeVisible();
+    await expect(status.getByText(/Qué falta \(\d+\)/)).toBeVisible();
+  });
+
+  test('a partial save keeps the niche after a reload (US1-4)', async ({ page }) => {
+    await openBrandKit(page);
+    await brandKitDialog(page).getByRole('textbox', { name: 'Nicho' }).fill('Cocina vegana');
+    await saveBrandKit(page);
+    await openBrandKit(page);
+    await expect(brandKitDialog(page).getByRole('textbox', { name: 'Nicho' })).toHaveValue(
+      'Cocina vegana',
+    );
+    await expect(
+      brandKitDialog(page)
+        .getByRole('status', { name: 'Estado del brand kit' })
+        .getByText('Incompleto'),
+    ).toBeVisible();
+  });
+
+  test('fill every brand field, save and reload: same values in the same order (US1-2)', async ({
+    page,
+  }) => {
+    await openBrandKit(page);
+    const dialog = brandKitDialog(page);
+    await dialog.getByRole('textbox', { name: 'Audiencia' }).fill('Familias con poco tiempo');
+    await dialog.getByRole('textbox', { name: 'Voz y tono' }).fill('Cercana y práctica');
+    await addItem(page, 'Añadir ejemplo «sí»', 'Ejemplo «sí» 1', 'Hoy cocinamos en 15 minutos');
+    await addItem(page, 'Añadir ejemplo «sí»', 'Ejemplo «sí» 2', '¡A la mesa!');
+    await addItem(page, 'Añadir ejemplo «no»', 'Ejemplo «no» 1', 'Compra ya');
+    await addItem(page, 'Añadir ejemplo «no»', 'Ejemplo «no» 2', 'Oferta irrepetible');
+    await addItem(page, 'Añadir pilar', 'Pilar 1', 'Recetas rápidas');
+    await addItem(page, 'Añadir pilar', 'Pilar 2', 'Batch cooking');
+    await addItem(page, 'Añadir pilar', 'Pilar 3', 'Nutrición');
+    await addItem(page, 'Añadir CTA', 'CTA 1', 'Guarda la receta');
+    await addItem(page, 'Añadir CTA', 'CTA 2', 'Comparte con tu familia');
+    await addItem(page, 'Añadir palabra prohibida', 'Palabra prohibida 1', 'milagro');
+    await dialog.getByRole('button', { name: 'Añadir link' }).click();
+    await dialog.getByRole('textbox', { name: 'Link 1: dirección' }).fill('https://ejemplo.com');
+    await dialog.getByRole('combobox', { name: 'Añadir idioma' }).selectOption('Español');
+    await saveBrandKit(page);
+
+    await page.reload();
+    await openBrandKit(page);
+    const reloaded = brandKitDialog(page);
+    await expect(reloaded.getByRole('textbox', { name: 'Audiencia' })).toHaveValue(
+      'Familias con poco tiempo',
+    );
+    await expect(reloaded.getByRole('textbox', { name: 'Ejemplo «sí» 2' })).toHaveValue(
+      '¡A la mesa!',
+    );
+    await expect(reloaded.getByRole('textbox', { name: 'Ejemplo «no» 1' })).toHaveValue(
+      'Compra ya',
+    );
+    for (const [index, value] of ['Recetas rápidas', 'Batch cooking', 'Nutrición'].entries()) {
+      await expect(reloaded.getByRole('textbox', { name: `Pilar ${index + 1}` })).toHaveValue(
+        value,
+      );
+    }
+    await expect(reloaded.getByRole('textbox', { name: 'CTA 2' })).toHaveValue(
+      'Comparte con tu familia',
+    );
+    await expect(reloaded.getByRole('textbox', { name: 'Palabra prohibida 1' })).toHaveValue(
+      'milagro',
+    );
+    await expect(reloaded.getByRole('textbox', { name: 'Link 1: dirección' })).toHaveValue(
+      'https://ejemplo.com',
+    );
+    await expect(reloaded.getByText('Español (principal)')).toBeVisible();
+  });
+
+  test('an invalid link and a repeated pillar block the save with errors (US1-5)', async ({
+    page,
+    request,
+  }) => {
+    const before = await savedBrandKit(request);
+    await openBrandKit(page);
+    const dialog = brandKitDialog(page);
+    await dialog.getByRole('textbox', { name: 'Link 1: dirección' }).fill('ejemplo.com');
+    await addItem(page, 'Añadir pilar', 'Pilar 4', ' recetas rápidas ');
+    await dialog.getByRole('button', { name: 'Guardar' }).click();
+    await expect(dialog.getByRole('textbox', { name: 'Pilar 4' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await expect(dialog.getByRole('textbox', { name: 'Link 1: dirección' })).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await expect(dialog.getByRole('textbox', { name: 'Pilar 4' })).toBeFocused();
+    expect(await savedBrandKit(request)).toEqual(before);
+  });
+
+  test('office shortcuts do not act while the form is open; Esc closes it (US1-7)', async ({
+    page,
+  }) => {
+    await openBrandKit(page);
+    const paused = () =>
+      page.evaluate(() => (window as unknown as { __AIHQ__: { paused: boolean } }).__AIHQ__.paused);
+    const selected = () => readSelection(page);
+    const before = { paused: await paused(), selection: await selected() };
+    const niche = brandKitDialog(page).getByRole('textbox', { name: 'Nicho' });
+    await niche.focus();
+    await page.keyboard.press('Space');
+    await page.keyboard.press('1');
+    await page.keyboard.press('Tab');
+    expect(await paused()).toBe(before.paused);
+    expect(await selected()).toEqual(before.selection);
+    await niche.fill('Otro nicho');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('alertdialog')).toBeVisible();
+    await page.getByRole('button', { name: 'Confirmar' }).click();
+    await expect(brandKitDialog(page)).toBeHidden();
+  });
+});
+
+test.describe('US2 — configurar mis redes', () => {
+  test('Instagram and LinkedIn active with their profile; the other 3 inactive after a reload (US2-1, US2-2, US2-4)', async ({
+    page,
+  }) => {
+    await openBrandKit(page);
+    const dialog = brandKitDialog(page);
+    for (const name of ['Instagram', 'TikTok', 'YouTube', 'LinkedIn', 'X']) {
+      await expect(dialog.getByRole('group', { name, exact: true })).toContainText('Inactiva');
+    }
+    await dialog.getByRole('checkbox', { name: 'Usar Instagram' }).check();
+    await dialog.getByRole('textbox', { name: 'Instagram: handle' }).fill('mi.marca');
+    await dialog.getByRole('combobox', { name: 'Instagram: objetivo' }).selectOption('Comunidad');
+    await dialog.getByRole('spinbutton', { name: 'Instagram: publicaciones por semana' }).fill('4');
+    const igFormats = dialog.getByRole('group', { name: 'Instagram: formatos preferidos' });
+    await igFormats.getByRole('checkbox', { name: 'Reel' }).check();
+    await igFormats.getByRole('checkbox', { name: 'Carrusel' }).check();
+    await dialog.getByRole('checkbox', { name: 'Usar LinkedIn' }).check();
+    await dialog.getByRole('textbox', { name: 'LinkedIn: handle' }).fill('mi-marca');
+    await dialog.getByRole('combobox', { name: 'LinkedIn: objetivo' }).selectOption('Autoridad');
+    await dialog.getByRole('spinbutton', { name: 'LinkedIn: publicaciones por semana' }).fill('2');
+    await dialog
+      .getByRole('group', { name: 'LinkedIn: formatos preferidos' })
+      .getByRole('checkbox', { name: 'Post' })
+      .check();
+    await saveBrandKit(page);
+    await expect(dialog.getByRole('textbox', { name: 'Instagram: handle' })).toHaveValue(
+      '@mi.marca',
+    );
+
+    await page.reload();
+    await openBrandKit(page);
+    const reloaded = brandKitDialog(page);
+    await expect(reloaded.getByRole('checkbox', { name: 'Usar Instagram' })).toBeChecked();
+    await expect(reloaded.getByRole('checkbox', { name: 'Usar LinkedIn' })).toBeChecked();
+    for (const name of ['TikTok', 'YouTube', 'X']) {
+      await expect(reloaded.getByRole('checkbox', { name: `Usar ${name}` })).not.toBeChecked();
+    }
+    await expect(reloaded.getByRole('textbox', { name: 'Instagram: handle' })).toHaveValue(
+      '@mi.marca',
+    );
+    await expect(
+      reloaded.getByRole('spinbutton', { name: 'Instagram: publicaciones por semana' }),
+    ).toHaveValue('4');
+    await expect(reloaded.getByRole('textbox', { name: 'LinkedIn: handle' })).toHaveValue(
+      '@mi-marca',
+    );
+  });
+
+  test('a frequency of 22 is rejected next to the field (US2-6)', async ({ page, request }) => {
+    const before = await savedBrandKit(request);
+    await openBrandKit(page);
+    const dialog = brandKitDialog(page);
+    const frequency = dialog.getByRole('spinbutton', {
+      name: 'Instagram: publicaciones por semana',
+    });
+    await frequency.fill('22');
+    await dialog.getByRole('button', { name: 'Guardar' }).click();
+    await expect(frequency).toHaveAttribute('aria-invalid', 'true');
+    expect(await savedBrandKit(request)).toEqual(before);
+  });
+
+  test('deactivating and reactivating a network keeps its data (US2-5)', async ({ page }) => {
+    await openBrandKit(page);
+    await brandKitDialog(page).getByRole('checkbox', { name: 'Usar LinkedIn' }).uncheck();
+    await saveBrandKit(page);
+    await page.reload();
+    await openBrandKit(page);
+    const dialog = brandKitDialog(page);
+    await expect(dialog.getByRole('checkbox', { name: 'Usar LinkedIn' })).not.toBeChecked();
+    await dialog.getByRole('checkbox', { name: 'Usar LinkedIn' }).check();
+    await expect(dialog.getByRole('textbox', { name: 'LinkedIn: handle' })).toHaveValue(
+      '@mi-marca',
+    );
+    await expect(
+      dialog.getByRole('spinbutton', { name: 'LinkedIn: publicaciones por semana' }),
+    ).toHaveValue('2');
+  });
+
+  test('every field, data in an inactive network included, reloads identical (SC-002)', async ({
+    page,
+    request,
+  }) => {
+    await putBrandKit(request, FULL_KIT);
+    await openBrandKit(page);
+    const dialog = brandKitDialog(page);
+    await expect(dialog.getByRole('textbox', { name: 'Nicho' })).toHaveValue(FULL_KIT.niche);
+    await expect(dialog.getByRole('textbox', { name: 'Audiencia' })).toHaveValue(FULL_KIT.audience);
+    await expect(dialog.getByRole('textbox', { name: 'Voz y tono' })).toHaveValue(
+      FULL_KIT.voice.description,
+    );
+    for (const [i, v] of FULL_KIT.voice.doExamples.entries()) {
+      await expect(dialog.getByRole('textbox', { name: `Ejemplo «sí» ${i + 1}` })).toHaveValue(v);
+    }
+    for (const [i, v] of FULL_KIT.voice.dontExamples.entries()) {
+      await expect(dialog.getByRole('textbox', { name: `Ejemplo «no» ${i + 1}` })).toHaveValue(v);
+    }
+    for (const [i, v] of FULL_KIT.pillars.entries()) {
+      await expect(dialog.getByRole('textbox', { name: `Pilar ${i + 1}` })).toHaveValue(v);
+    }
+    for (const [i, v] of FULL_KIT.ctas.entries()) {
+      await expect(dialog.getByRole('textbox', { name: `CTA ${i + 1}` })).toHaveValue(v);
+    }
+    await expect(dialog.getByRole('textbox', { name: 'Palabra prohibida 1' })).toHaveValue(
+      'milagro',
+    );
+    await expect(dialog.getByRole('textbox', { name: 'Link 1: dirección' })).toHaveValue(
+      'https://ejemplo.com/oferta',
+    );
+    await expect(dialog.getByRole('textbox', { name: 'Link 1: etiqueta' })).toHaveValue('Oferta');
+    await expect(dialog.getByText('Español (principal)')).toBeVisible();
+    await expect(dialog.getByRole('checkbox', { name: 'Usar YouTube' })).not.toBeChecked();
+    await expect(dialog.getByRole('textbox', { name: 'YouTube: handle' })).toHaveValue(
+      '@canal.marca',
+    );
+    await expect(dialog.getByRole('combobox', { name: 'YouTube: objetivo' })).toHaveValue(
+      'authority',
+    );
+    await expect(
+      dialog.getByRole('spinbutton', { name: 'YouTube: publicaciones por semana' }),
+    ).toHaveValue('1');
+    await expect(
+      dialog
+        .getByRole('group', { name: 'YouTube: formatos preferidos' })
+        .getByRole('checkbox', { name: 'Video' }),
+    ).toBeChecked();
   });
 });
