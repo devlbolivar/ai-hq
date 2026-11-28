@@ -1,0 +1,107 @@
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import type { BrandKit } from '@ai-hq/domain';
+import {
+  brandKitResponseSchema,
+  importResponseSchema,
+  invalidResponseSchema,
+  storedStateSchema,
+  type BrandKitResponse,
+  type Issue,
+  type StoredState,
+} from '@ai-hq/shared';
+import { ApiError, parseBody, request } from './client';
+
+export const BRAND_KIT_QUERY_KEY = ['brand-kit'] as const;
+
+export type { BrandKitResponse, StoredState };
+
+/** The six UI states of FR-015 (data-model "Estado del brand kit en la web"). */
+export type BrandKitUiState =
+  | { readonly status: 'loading' }
+  | { readonly status: 'read_error' }
+  | { readonly status: 'missing' }
+  | { readonly status: 'invalid'; readonly issues: readonly Issue[] }
+  | { readonly status: 'incomplete' | 'complete'; readonly stored: StoredState };
+
+/** Result of a write: saved state, or the validation issues of a 400. */
+export type WriteResult =
+  | { readonly ok: true; readonly state: StoredState }
+  | { readonly ok: false; readonly issues: readonly Issue[] };
+
+async function fetchBrandKit(): Promise<BrandKitResponse> {
+  const response = await request('/api/brand-kit');
+  if (response.status !== 200)
+    throw new ApiError('No se pudo cargar el brand kit', response.status);
+  return parseBody(brandKitResponseSchema, response);
+}
+
+/** Saved brand kit. No automatic retries: the user retries (research R7). */
+export function useBrandKit(): UseQueryResult<BrandKitResponse> {
+  return useQuery({ queryKey: BRAND_KIT_QUERY_KEY, queryFn: fetchBrandKit, retry: false });
+}
+
+export function brandKitUiState(query: UseQueryResult<BrandKitResponse>): BrandKitUiState {
+  if (query.isPending) return { status: 'loading' };
+  if (query.isError) return { status: 'read_error' };
+  const data = query.data;
+  if (data.state === 'missing') return { status: 'missing' };
+  if (data.state === 'invalid') return { status: 'invalid', issues: data.issues };
+  return { status: data.completeness.complete ? 'complete' : 'incomplete', stored: data };
+}
+
+async function readWrite(
+  response: Awaited<ReturnType<typeof request>>,
+  toState: (body: Awaited<ReturnType<typeof request>>) => StoredState,
+): Promise<WriteResult> {
+  if (response.status === 200) return { ok: true, state: toState(response) };
+  if (response.status === 400) {
+    const invalid = invalidResponseSchema.safeParse(response.body);
+    if (invalid.success) return { ok: false, issues: invalid.data.issues };
+  }
+  throw new ApiError('No se pudo guardar', response.status);
+}
+
+/**
+ * Writes the saved state to the cache after cancelling in-flight reads, so a GET started before
+ * the write cannot overwrite it and the notice updates without reloading (FR-015, SC-006).
+ */
+function useWriteToCache() {
+  const client = useQueryClient();
+  return async (result: WriteResult) => {
+    if (!result.ok) return;
+    await client.cancelQueries({ queryKey: BRAND_KIT_QUERY_KEY });
+    client.setQueryData(BRAND_KIT_QUERY_KEY, result.state);
+  };
+}
+
+export function useSaveBrandKit() {
+  const writeToCache = useWriteToCache();
+  return useMutation({
+    mutationFn: async (kit: BrandKit) =>
+      readWrite(
+        await request('/api/brand-kit', {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(kit),
+        }),
+        (response) => parseBody(storedStateSchema, response),
+      ),
+    onSuccess: writeToCache,
+  });
+}
+
+export function useImport() {
+  const writeToCache = useWriteToCache();
+  return useMutation({
+    mutationFn: async (text: string) =>
+      readWrite(
+        await request('/api/import', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: text,
+        }),
+        (response) => parseBody(importResponseSchema, response).state,
+      ),
+    onSuccess: writeToCache,
+  });
+}
