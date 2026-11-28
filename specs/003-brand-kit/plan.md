@@ -18,10 +18,11 @@ después shared + servidor (bloque B); Claude, la infraestructura, la web, los e
 
 ## Technical Context
 
-**Language/Version**: TypeScript 5.x (`strict`), Node ≥ 22.5 (el equipo usa Node 26)
+**Language/Version**: TypeScript 5.x (`strict`), Node ≥ 22.16 (`StatementSync.setReturnArrays`;
+`engines` se actualiza; el equipo usa Node 26)
 
 **Primary Dependencies**: las de la 001–002 más, en `apps/server`: `hono`, `@hono/node-server`,
-`drizzle-orm` (y `tsx` de desarrollo); en `packages/shared`: `zod`; en `apps/web`:
+`drizzle-orm` (y `tsx` y `@types/node` de desarrollo); en `packages/shared`: `zod`; en `apps/web`:
 `@tanstack/react-query` (y `msw` de desarrollo). Justificación en la tabla de dependencias
 
 **Storage**: SQLite (archivo `apps/server/data/ai-hq.sqlite`, `AI_HQ_DB`), tabla `brand_kit` de una
@@ -51,9 +52,9 @@ seguir pasando con el aviso en pantalla
 | Principio | Cómo se cumple | Estado |
 |---|---|---|
 | I. Spec primero | Spec aprobada tras `clarify` (2026-11-28); contratos fijados antes de delegar; cada FR se traza a tests | ✅ |
-| II. TDD | Dominio puro probado primero; servidor con tests de integración sobre `:memory:`; web con MSW; umbrales: domain ≥ 95 %, shared y server ≥ 80 % (se añade `apps/server` al proyecto de Vitest; `main.ts` fuera de cobertura por ser solo arranque) | ✅ |
+| II. TDD | Dominio puro probado primero; servidor con tests de integración sobre `:memory:`; web con MSW; umbrales **por paquete** en `vitest.config.ts`: `packages/domain/src/**` ≥ 95 %, `packages/shared/src/**` ≥ 80 %, `apps/server/src/**` ≥ 80 % (además del 80 % global); `pnpm test:coverage` forma parte del cierre; `main.ts` excluido (ver Complexity Tracking) | ✅ |
 | III. Humano en el bucle | No se genera ni publica contenido; el import sustituye datos solo tras confirmación explícita | ✅ |
-| IV. Secretos en el servidor | Sin secretos en esta feature; el cliente solo habla con `/api`; el test de bundle sin secretos llega con la API key (005) | ✅ N/A |
+| IV. Secretos en el servidor | Sin secretos en esta feature; el cliente solo habla con `/api`; se añade ya el test automatizado del bundle (`secrets.spec.ts`: build con un valor centinela en `ANTHROPIC_API_KEY` y `AI_HQ_SECRET_SENTINEL`, y búsqueda en `dist/`, research R10a) | ✅ |
 | V. Cero invenciones | `buildAgentContext` incluye `ZERO_INVENTION_RULE` exactamente una vez para los 6 agentes (tests, SC-005); un campo con la regla literal se rechaza (FR-022) | ✅ |
 | VI. IA detrás de una interfaz | Sin LLM; `generationGate` queda listo para que la 005 lo llame antes de `LLMProvider`; todo lo que entra al servidor se valida con Zod | ✅ |
 | VII. Simplicidad | Dependencias solo del stack fijado, más `tsx`; sin `drizzle-kit`, `better-sqlite3`, `concurrently` ni librerías de formularios (research R4, R7, R9) | ✅ |
@@ -71,6 +72,7 @@ seguir pasando con el aviso en pantalla
 | `@tanstack/react-query` | web | estado del servidor: carga, error, reintento, caché | `useEffect` + `fetch` a mano (estados de carga/errores frágiles) — stack fijado |
 | `msw` (dev) | web | mock de la API en tests de componentes | stubs de `fetch` (no validan el contrato) — stack fijado |
 | `tsx` (dev) | server | ejecutar el servidor en desarrollo con paquetes del workspace en TypeScript fuente | `tsc` + build previo de domain/shared, o type stripping de Node (no resuelve imports sin extensión) |
+| `@types/node` (dev) | server | tipos de `node:sqlite`, `node:fs`, `node:path`, `process` en el servidor | ninguna: TypeScript no trae los tipos de Node |
 
 El driver SQLite es `node:sqlite`, integrado en Node: **no** se añade `better-sqlite3` (nativo).
 
@@ -118,17 +120,21 @@ apps/server/                       # Bloque B (Codex) salvo main.ts (Claude)
 │   ├── brandKit/repository.ts  brandKit/routes.ts
 │   ├── exchange/routes.ts         # export / import
 │   ├── generation/gate.ts         # generationGate + ruta check
-│   └── main.ts                    # arranque (Claude)
+│   ├── server.ts                  # startServer({ port, dbPath }) — Bloque B
+│   └── main.ts                    # lee el entorno y llama a startServer (Claude)
 └── test/*.test.ts                 # integración con app.request y :memory:
 
 apps/web/
 ├── vite.config.ts                 # + server.proxy y preview.proxy de /api (AI_HQ_API_URL)
 ├── playwright.config.ts           # webServer: [servidor :8788 con base temporal, vite preview]
 ├── src/
-│   ├── main.tsx                   # + QueryClientProvider
+│   ├── main.tsx                   # sin cambios de lógica
+│   ├── AppProviders.tsx           # NUEVO: QueryClientProvider (QueryClient opcional, para tests)
+│   ├── App.tsx                    # + AppProviders, BrandKitButton, GenerationNotice, diálogos
 │   ├── api/client.ts  api/brandKit.ts         # NUEVO: fetch + Zod, hooks de TanStack Query
 │   ├── state/store.ts             # + brandKitOpen, contextAgentId, isModalOpen
-│   ├── input/keyboard.ts          # isEditorOpen → isModalOpen
+│   ├── input/keyboard.ts, mouse.ts   # isEditorOpen → isModalOpen (mismo predicado del store)
+│   ├── render/OfficeCanvas.tsx    # pasa isModalOpen a teclado y ratón
 │   ├── render/palette.ts          # + NETWORK_COLORS
 │   ├── ui/brandKit/               # NUEVO
 │   │   ├── BrandKitButton.tsx  GenerationNotice.tsx  BrandKitDialog.tsx
@@ -137,12 +143,13 @@ apps/web/
 │   ├── ui/AgentContextDialog.tsx  # NUEVO
 │   ├── ui/AgentPanel.tsx          # + "Ver contexto"
 │   └── testHook.ts                # + brandKitState()
-├── test/msw/server.ts  test/msw/handlers.ts   # NUEVO; setup.ts arranca MSW
+├── test/msw/server.ts  test/msw/handlers.ts  test/renderWithClient.tsx   # NUEVO; setup.ts arranca MSW
 ├── test/ui/brandKit/*.test.tsx  test/api/*.test.ts
-└── e2e/brand-kit.spec.ts          # NUEVO (serial)
+├── e2e/brand-kit.spec.ts          # NUEVO: proyecto 'brand-kit' (serial, tras 'chromium')
+└── e2e/secrets.spec.ts            # NUEVO: el bundle no contiene el centinela
 
-package.json                        # dev: web + server en paralelo
-vitest.config.ts                    # + proyecto 'server' (y 'shared'); coverage excluye main.ts
+package.json                        # dev: web + server en paralelo; engines >=22.16
+vitest.config.ts                    # + proyectos 'server' y 'shared'; umbrales por paquete; coverage excluye main.ts
 ```
 
 **Structure Decision**: misma estructura del monorepo. Se activan por primera vez `apps/server` y
@@ -165,7 +172,9 @@ contexto); el servidor, de ambos; `shared` depende de `domain`.
 5. **Integración B** (Claude): merge, `shared/index.ts`, `main.ts`, hooks de TanStack Query contra los
    esquemas reales, aviso (`GenerationNotice`) con los 6 estados, guardado, export/import.
 6. **Historias de punta a punta** (Claude): US1 → US5 con tests de componentes (MSW) y e2e en
-   `brand-kit.spec.ts`; comprobar que las e2e de la 001–002 siguen pasando con el aviso visible.
+   `brand-kit.spec.ts` (proyecto `brand-kit`, después de `chromium`); las e2e de la 001–002 corren
+   antes con la base vacía y el aviso visible (FR-032); `secrets.spec.ts`; el perf importa un kit
+   incompleto para medir con el aviso visible.
 7. **Cierre**: tests de cobertura y refactor de los bloques (Codex), revisión final de Codex en solo
    lectura de `git diff main...HEAD`, quality gate completo + perf aislado, `validation.md`.
 
@@ -174,4 +183,6 @@ US4 necesita contexto y el panel del agente; US5 necesita export/import del serv
 
 ## Complexity Tracking
 
-Sin violaciones de la constitución que justificar.
+| Excepción | Por qué | Alternativa descartada |
+|---|---|---|
+| `apps/server/src/main.ts` fuera de la cobertura | Solo lee `AI_HQ_PORT`/`AI_HQ_DB` y llama a `startServer` (3 líneas); `startServer` sí está cubierto con un puerto efímero, y `main.ts` se ejecuta en cada e2e | Testear `main.ts` lanzando un proceso hijo (lento y frágil para 3 líneas sin lógica) |

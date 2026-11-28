@@ -32,9 +32,12 @@ Las e2e de la 001–002 deben seguir pasando con el aviso visible (base vacía e
 | `loading` | "Cargando brand kit…" | — |
 | `missing` | "Generación bloqueada: crea tu brand kit" | lista de faltas, "Completar brand kit" |
 | `incomplete` | "Generación bloqueada: completa el brand kit" | lista de faltas, "Completar brand kit" |
-| `invalid` | "Generación bloqueada: el brand kit guardado no es válido" | lista de errores, "Corregir brand kit" (abre el formulario con lo que se pueda cargar o vacío), "Importar JSON" |
+| `invalid` | "Generación bloqueada: el brand kit guardado no es válido" | lista de errores, "Corregir brand kit" (abre el formulario con un borrador vacío), "Importar JSON" |
 | `read_error` | "Generación bloqueada: no se pudo cargar el brand kit" | "Reintentar" |
 | `complete` | (sin aviso) | — |
+
+El diálogo de contexto, cuando no hay contexto, muestra **el mismo texto y las mismas acciones** que
+el aviso para el estado actual (un componente compartido `BlockedReason`).
 
 ## Formulario del brand kit (diálogo modal, FR-030–FR-031)
 
@@ -59,26 +62,38 @@ Las e2e de la 001–002 deben seguir pasando con el aviso visible (base vacía e
 | Confirmación | `alertdialog`: "¿Descartar los cambios sin guardar?" / "¿Sustituir el brand kit actual?" (avisa si hay cambios sin guardar) con "Confirmar" y "Cancelar" |
 | Resultado | `status`: "Brand kit guardado", "No se pudo guardar" + "Reintentar", "Brand kit importado", errores de import en una lista `alert` |
 
-- Al abrir: foco en el primer campo (o en el primer hueco si se abrió desde el aviso).
+- Al abrir: se refresca el brand kit (`refetch`) y el borrador se hidrata con esa lectura; foco en
+  Nicho o, si se abrió desde el aviso o el contexto, en `firstMissingField` (la casilla "Usar
+  Instagram" si no hay ninguna red activa).
+- Solo un modal de la 003 a la vez: "Completar brand kit" desde el contexto cierra el contexto y abre
+  el formulario.
 - Al guardar con errores: nada se guarda, foco en el primer campo con error (FR-008).
-- `Esc` o "Cerrar": cierra; con cambios sin guardar, pide confirmación. Al cerrar, el foco vuelve al
-  control que abrió el diálogo.
+- `Esc` o "Cerrar": cierra; con cambios sin guardar, pide confirmación. Con una confirmación abierta,
+  `Esc` solo cierra la confirmación. Al cerrar, el foco vuelve al control que abrió el diálogo o, si ya
+  no existe (el aviso desapareció al guardar), al botón "Brand kit".
+- "Guardar" e "Importar JSON" se deshabilitan mientras hay una mutación en curso.
+- Import: se comprueba el tamaño (≤ 1 MB) y se ejecuta `parseExportFile` en el navegador; un archivo
+  inválido muestra sus errores sin pedir confirmación; uno válido pide confirmación y entonces se
+  envía.
 - Mientras está abierto no actúa ningún atajo ni gesto de la oficina (`Space`, `Esc`, `Tab`, `1`–`9`,
-  flechas, `+`/`-`, `R`, `D`).
+  flechas y `WASD`, `+`/`-`, `0`, `G`, clic, arrastre, rueda).
 
 ## Diálogo "Contexto del agente" (FR-021)
 
 | Elemento | Rol / nombre |
 |---|---|
 | Diálogo | `dialog` / "Contexto de Nombre" |
-| Contexto | `textbox` de solo lectura (multilínea) / "Contexto para la IA" con el texto de `buildAgentContext` |
-| Bloqueo | si no hay contexto: el mismo texto del aviso y su lista de faltas, con "Completar brand kit" |
+| Contexto | `textbox` de solo lectura (multilínea) / "Contexto para la IA" con el texto de `buildAgentContext` (se refresca el brand kit al abrir) |
+| Bloqueo | si no hay contexto: `BlockedReason` (mismo texto y acciones que el aviso para el estado actual) |
 | Cerrar | `button` "Cerrar"; `Esc` cierra |
 
 ## Teclado
 
-`isEditorOpen()` del teclado pasa a `isModalOpen()`: verdadero con el editor de agentes, el formulario
-del brand kit o el diálogo de contexto abiertos. Sin otros cambios en los atajos.
+`isEditorOpen()` pasa a `isModalOpen()` en **teclado y ratón** (`OfficeCanvas` les pasa el mismo
+predicado del store): verdadero con el editor de agentes, el formulario del brand kit o el diálogo de
+contexto abiertos. Sin otros cambios en los atajos. En particular, `Tab` con el foco en la página
+sigue ciclando agentes (US2-4/FR-029 de la 002; el cambio está pendiente de decisión del usuario): el
+botón "Brand kit" se alcanza con el ratón o con `Tab` una vez que el foco está en otro control.
 
 ## Hook de pruebas (`window.__AIHQ__`, solo en modo e2e)
 
