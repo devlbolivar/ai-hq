@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { AppProviders, createQueryClient } from '../../src/AppProviders';
 import {
   BRAND_KIT_QUERY_KEY,
+  brandKitStatusFromCache,
   brandKitUiState,
   useBrandKit,
   useImport,
@@ -211,5 +212,30 @@ describe('useImport (FR-028)', () => {
       outcome = await result.current.mutateAsync('{}');
     });
     expect(outcome).toEqual({ ok: false, issues });
+  });
+});
+
+describe('brandKitStatusFromCache (test hook)', () => {
+  it('follows the cached query: loading, then the state of the response', async () => {
+    server.use(http.get('/api/brand-kit', () => HttpResponse.json(storedState(INCOMPLETE_KIT))));
+    const { client, Wrapper } = wrapper();
+    expect(brandKitStatusFromCache(client)).toBe('loading');
+    renderHook(useBrandKit, { wrapper: Wrapper });
+    await waitFor(() => expect(brandKitStatusFromCache(client)).toBe('incomplete'));
+    client.setQueryData(BRAND_KIT_QUERY_KEY, storedState(COMPLETE_KIT));
+    expect(brandKitStatusFromCache(client)).toBe('complete');
+    client.setQueryData(BRAND_KIT_QUERY_KEY, { state: 'missing' });
+    expect(brandKitStatusFromCache(client)).toBe('missing');
+  });
+
+  it('read_error after a failed read', async () => {
+    server.use(
+      http.get('/api/brand-kit', () =>
+        HttpResponse.json({ error: 'read_failed' }, { status: 500 }),
+      ),
+    );
+    const { client, Wrapper } = wrapper();
+    renderHook(useBrandKit, { wrapper: Wrapper });
+    await waitFor(() => expect(brandKitStatusFromCache(client)).toBe('read_error'));
   });
 });

@@ -11,7 +11,12 @@ import {
   worldToScreen,
 } from '@ai-hq/domain';
 import { createOfficeStore } from '../src/state/store';
-import { installTestHook, shouldExposeTestHook, type TestHookControls } from '../src/testHook';
+import {
+  installTestHook,
+  shouldExposeTestHook,
+  type BrandKitStatus,
+  type TestHookControls,
+} from '../src/testHook';
 
 const viewport = { width: 1280, height: 800 };
 const DEV = { MODE: 'development' } as const;
@@ -404,5 +409,22 @@ describe('installTestHook', () => {
     const { controls } = install();
     controls.dispose();
     expect(window.__AIHQ__).toBeUndefined();
+  });
+});
+
+describe('brandKitState() (003, ui-contract "Hook de pruebas")', () => {
+  it('reports the brand kit UI state read by the app', () => {
+    let state: BrandKitStatus = 'loading';
+    controls = installTestHook(window, createOfficeStore({ viewport }), DEV, {
+      brandKitState: () => state,
+    });
+    expect(window.__AIHQ__!.brandKitState()).toBe('loading');
+    state = 'incomplete';
+    expect(window.__AIHQ__!.brandKitState()).toBe('incomplete');
+  });
+
+  it('is "loading" when the app gave no reader', () => {
+    const { hook } = install();
+    expect(hook.brandKitState()).toBe('loading');
   });
 });
