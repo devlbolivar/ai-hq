@@ -77,7 +77,7 @@ Claude hace T016–T022; mientras hace el B, Claude puede empezar T045–T047 (U
 - [x] T019 GREEN: implement those fields and actions in `apps/web/src/state/store.ts`
 - [x] T020 RED: in `apps/web/test/input/keyboard.test.ts` and `apps/web/test/input/mouse.test.ts`, replace `isEditorOpen` by `isModalOpen` and add cases: with the brand kit form or the context open no shortcut (`Space`, `Esc`, `Tab`, `1`–`9`, arrows/WASD, `+`/`-`, `0`, `G`) nor gesture (click, drag, wheel, hover) acts; held keys are released (ui-contract "Teclado")
 - [x] T021 GREEN: rename to `isModalOpen` in `apps/web/src/input/keyboard.ts` and `apps/web/src/input/mouse.ts`, and pass `store.getState().isModalOpen` from `apps/web/src/render/OfficeCanvas.tsx`
-- [ ] T022 [P] RED→GREEN: `NETWORK_COLORS` (5 own colors, distinct from the agent palette and from each other) in `apps/web/src/render/palette.ts` with tests in `apps/web/test/render/palette.test.ts` (FR-012)
+- [x] T022 [P] RED→GREEN: `NETWORK_COLORS` (5 own colors, distinct from the agent palette and from each other) in `apps/web/src/render/palette.ts` with tests in `apps/web/test/render/palette.test.ts` (FR-012)
 
 ### Integración del Bloque A (Claude)
 
