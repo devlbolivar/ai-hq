@@ -54,7 +54,11 @@ beforeEach(({ onTestFinished }) => {
 
 const read = () => app.request('/api/brand-kit');
 const put = (input: unknown) =>
-  app.request('/api/brand-kit', { method: 'PUT', body: JSON.stringify(input) });
+  app.request('/api/brand-kit', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
 const shapeIssue = (code: string, path: (string | number)[]) => ({
   path,
   code,
@@ -152,11 +156,16 @@ describe('brand kit routes', () => {
   });
 
   it('rejects invalid JSON and enforces the limit in bytes', async () => {
-    const invalid = await app.request('/api/brand-kit', { method: 'PUT', body: '{' });
+    const invalid = await app.request('/api/brand-kit', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: '{',
+    });
     expect(invalid.status).toBe(400);
     expect(errorResponseSchema.parse(await invalid.json())).toEqual({ error: 'invalid_json' });
     const oversized = await app.request('/api/brand-kit', {
       method: 'PUT',
+      headers: { 'content-type': 'application/json' },
       body: 'é'.repeat(131_073),
     });
     expect(oversized.status).toBe(413);
@@ -166,6 +175,7 @@ describe('brand kit routes', () => {
     const validJson = JSON.stringify(readyKit);
     const exact = await app.request('/api/brand-kit', {
       method: 'PUT',
+      headers: { 'content-type': 'application/json' },
       body: validJson + ' '.repeat(262_144 - Buffer.byteLength(validJson)),
     });
     expect(exact.status).toBe(200);

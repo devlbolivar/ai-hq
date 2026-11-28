@@ -51,7 +51,11 @@ beforeEach(({ onTestFinished }) => {
 });
 
 const check = (input: unknown) =>
-  app.request('/api/generation/check', { method: 'POST', body: JSON.stringify(input) });
+  app.request('/api/generation/check', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input),
+  });
 
 async function checkBoth(network: NetworkId, status: number, result: unknown) {
   expect(await generationGate(repository).check(network)).toEqual(result);
@@ -117,7 +121,11 @@ describe('generation gate', () => {
       ['{', 400, 'invalid_json'],
       [' '.repeat(262_145), 413, 'payload_too_large'],
     ] as const) {
-      const response = await app.request('/api/generation/check', { method: 'POST', body });
+      const response = await app.request('/api/generation/check', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body,
+      });
       expect(response.status).toBe(status);
       expect(errorResponseSchema.parse(await response.json())).toEqual({ error });
     }
@@ -130,6 +138,7 @@ describe('generation gate', () => {
     const failed = createApp({ repository: { ...repository, ...broken }, clock });
     const response = await failed.request('/api/generation/check', {
       method: 'POST',
+      headers: { 'content-type': 'application/json' },
       body: '{"network":"x"}',
     });
     expect(response.status).toBe(500);

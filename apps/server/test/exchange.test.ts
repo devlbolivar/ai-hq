@@ -71,7 +71,12 @@ beforeEach(({ onTestFinished }) => {
 });
 
 const getExport = () => app.request('/api/export');
-const importFile = (body: string) => app.request('/api/import', { method: 'POST', body });
+const importFile = (body: string) =>
+  app.request('/api/import', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body,
+  });
 
 describe('brand kit exchange', () => {
   it('exports an empty kit if missing and uses the local calendar date in the attachment name', async () => {
@@ -169,6 +174,7 @@ describe('brand kit exchange', () => {
     const text = JSON.stringify(envelope(EMPTY_BRAND_KIT));
     const response = await failed.request('/api/import', {
       method: 'POST',
+      headers: { 'content-type': 'application/json' },
       body: text.padEnd(1_048_576, ' '),
     });
     expect(response.status).toBe(500);
