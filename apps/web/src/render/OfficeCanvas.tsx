@@ -147,7 +147,7 @@ function updateAgents(
 
 /**
  * Mouse and keyboard drive the camera, hover, selection, pause and debug mode through the store,
- * and do nothing while the editor is open; returns a detach function.
+ * and do nothing while a modal (editor, brand kit, context) is open; returns a detach function.
  */
 function attachInput(app: Application, host: HTMLElement, store: OfficeStore): () => void {
   const camera = {
@@ -156,7 +156,7 @@ function attachInput(app: Application, host: HTMLElement, store: OfficeStore): (
     recenter: () => store.getState().recenter(),
     getViewport: () => store.getState().viewport,
   };
-  const modal = { isEditorOpen: () => store.getState().editor !== null };
+  const modal = { isModalOpen: () => store.getState().isModalOpen() };
   const pointer = {
     pointerMove: (screenPoint: Point) => store.getState().pointerMove(screenPoint),
     pointerLeave: () => store.getState().pointerLeave(),
