@@ -71,3 +71,21 @@ export async function addItem(page: Page, addLabel: string, itemName: string, va
   await dialog.getByRole('button', { name: addLabel }).click();
   await dialog.getByRole('textbox', { name: itemName }).fill(value);
 }
+
+/** Replaces the saved brand kit with an "AI HQ export" file through the real API (FR-028). */
+export async function importBrandKit(request: APIRequestContext, kit: BrandKit): Promise<void> {
+  const file = {
+    format: 'ai-hq-export',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    sections: { brandKit: kit },
+  };
+  const response = await request.post('/api/import', {
+    data: JSON.stringify(file),
+    headers: { 'content-type': 'application/json' },
+  });
+  expect(response.status(), await response.text()).toBe(200);
+}
+
+/** An incomplete kit: the office shows the "Generación bloqueada" notice (SC-007). */
+export const INCOMPLETE_KIT: BrandKit = { ...EMPTY_BRAND_KIT, niche: 'Cocina vegana' };
