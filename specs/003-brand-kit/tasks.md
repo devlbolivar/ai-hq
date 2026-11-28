@@ -156,7 +156,7 @@ completo.
 **Independent Test**: con un kit sin pilares el aviso lista "Pilares de contenido"; al añadir uno y
 guardar, desaparece (US3).
 
-- [ ] T055 [P] [US3] RED→GREEN: `BlockedReason` (text and actions per state: `missing`, `incomplete`, `invalid`, `read_error`, `loading`; the `invalid` "Importar JSON" action is a slot wired in T065) in `apps/web/src/ui/brandKit/BlockedReason.tsx` with tests in `apps/web/test/ui/brandKit/BlockedReason.test.tsx` (ui-contract state table)
+- [x] T055 [P] [US3] RED→GREEN: `BlockedReason` (text and actions per state: `missing`, `incomplete`, `invalid`, `read_error`, `loading`; the `invalid` "Importar JSON" action is a slot wired in T065) in `apps/web/src/ui/brandKit/BlockedReason.tsx` with tests in `apps/web/test/ui/brandKit/BlockedReason.test.tsx` (ui-contract state table)
 - [ ] T056 [US3] RED: notice tests in `apps/web/test/ui/brandKit/GenerationNotice.test.tsx` (MSW) — each of the 6 states; collapsed "Qué falta (N)" list; "Completar brand kit" opens the form focused on `firstMissingField` (first checkbox "Usar Instagram" when no network is active); "Reintentar" refetches; "Corregir brand kit" opens an empty draft; disappears after a save that completes the kit, without reload; reappears when a required field is removed; a half-filled network next to a ready one shows no notice (US3-1–US3-6; FR-013a, FR-015)
 - [ ] T057 [US3] GREEN: implement `apps/web/src/ui/brandKit/GenerationNotice.tsx`, mount it in `apps/web/src/App.tsx` (bottom-right column), and focus targeting in `BrandKitDialog.tsx`
 - [ ] T058 [US3] RED→GREEN: `brandKitState()` in `apps/web/src/testHook.ts` with tests in `apps/web/test/testHook.test.ts` (ui-contract "Hook de pruebas")
