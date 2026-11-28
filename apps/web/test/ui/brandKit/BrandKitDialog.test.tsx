@@ -247,6 +247,105 @@ describe('BrandKitDialog — brand fields (US1, FR-001–FR-008)', () => {
   });
 });
 
+describe('BrandKitDialog — final review fixes', () => {
+  it('edits made while a save is pending are kept (the response does not overwrite them)', async () => {
+    let release: (() => void) | null = null;
+    server.use(
+      http.put('/api/brand-kit', async ({ request }) => {
+        const kit = (await request.json()) as BrandKit;
+        await new Promise<void>((resolve) => (release = resolve));
+        return HttpResponse.json(storedState(normalizeBrandKit(kit)));
+      }),
+    );
+    const { user } = await openDialog();
+    await user.type(textbox('Nicho'), 'Café');
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(release).not.toBeNull());
+    await user.clear(textbox('Nicho'));
+    await user.type(textbox('Nicho'), 'Té');
+    act(() => release!());
+    expect(await screen.findByText('Brand kit guardado')).toBeTruthy();
+    expect(textbox('Nicho').value).toBe('Té');
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }));
+    expect(
+      screen.getByRole('alertdialog', { name: '¿Descartar los cambios sin guardar?' }),
+    ).toBeTruthy();
+  });
+
+  it('over-long text is not cut: the save is blocked with the reason (FR-006)', async () => {
+    const seen = acceptSaves();
+    const { user } = await openDialog();
+    await user.click(textbox('Nicho'));
+    await user.paste('n'.repeat(121));
+    expect(textbox('Nicho').value).toHaveLength(121);
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(textbox('Nicho').getAttribute('aria-invalid')).toBe('true');
+    expect(seen).toEqual([]);
+  });
+
+  it('a saved niche with a line break is shown whole', async () => {
+    respondWith(storedState({ ...INCOMPLETE_KIT, niche: 'Cocina\nvegana' }));
+    await openDialog();
+    expect(textbox('Nicho').tagName).toBe('TEXTAREA');
+    expect(textbox('Nicho').value).toBe('Cocina\nvegana');
+  });
+
+  it('a list-level server error is linked to the list control and gets the focus', async () => {
+    server.use(
+      http.put('/api/brand-kit', () =>
+        HttpResponse.json(
+          {
+            error: 'invalid_brand_kit',
+            issues: [
+              { path: ['languages'], code: 'too_many', message: 'Idiomas: máximo 6 elementos.' },
+            ],
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    const { user } = await openDialog();
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    const select = screen.getByRole('combobox', { name: 'Añadir idioma' });
+    await waitFor(() => expect(document.activeElement).toBe(select));
+    const described = (select.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent);
+    expect(described).toContain('Idiomas: máximo 6 elementos.');
+  });
+
+  it('a format error is linked to the formats of its network', async () => {
+    respondWith(storedState(COMPLETE_KIT));
+    server.use(
+      http.put('/api/brand-kit', () =>
+        HttpResponse.json(
+          {
+            error: 'invalid_brand_kit',
+            issues: [
+              {
+                path: ['networks', 'instagram', 'formats', 1],
+                code: 'duplicate',
+                message: 'Instagram: formato repetido.',
+              },
+            ],
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    const { user } = await openDialog();
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    const reel = within(
+      screen.getByRole('group', { name: 'Instagram: formatos preferidos' }),
+    ).getByRole('checkbox', { name: 'Reel' });
+    await waitFor(() => expect(document.activeElement).toBe(reel));
+    const described = (reel.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent);
+    expect(described).toContain('Instagram: formato repetido.');
+  });
+});
+
 describe('BrandKitDialog — closing and keyboard (US1-6, US1-7, FR-030, FR-031)', () => {
   it('focuses Nicho when opened from the button', async () => {
     await openDialog();

@@ -9,6 +9,7 @@ import {
   brandKitUiState,
   useBrandKit,
   useImport,
+  useRefreshBrandKit,
   useSaveBrandKit,
 } from '../../src/api/brandKit';
 import { server } from '../msw/server';
@@ -237,5 +238,30 @@ describe('brandKitStatusFromCache (test hook)', () => {
     const { client, Wrapper } = wrapper();
     renderHook(useBrandKit, { wrapper: Wrapper });
     await waitFor(() => expect(brandKitStatusFromCache(client)).toBe('read_error'));
+  });
+});
+
+describe('useRefreshBrandKit', () => {
+  it('a write that cancels the read resolves it with the saved state, not an error', async () => {
+    let releaseGet: (() => void) | null = null;
+    server.use(
+      http.get('/api/brand-kit', async () => {
+        await new Promise<void>((resolve) => (releaseGet = resolve));
+        return HttpResponse.json({ state: 'missing' });
+      }),
+      http.put('/api/brand-kit', () => HttpResponse.json(storedState(COMPLETE_KIT))),
+    );
+    const { Wrapper } = wrapper();
+    const { result } = renderHook(
+      () => ({ refresh: useRefreshBrandKit(), save: useSaveBrandKit() }),
+      { wrapper: Wrapper },
+    );
+    const read = result.current.refresh();
+    await waitFor(() => expect(releaseGet).not.toBeNull());
+    await act(async () => {
+      await result.current.save.mutateAsync(COMPLETE_KIT);
+    });
+    await expect(read).resolves.toEqual(storedState(COMPLETE_KIT));
+    releaseGet!();
   });
 });

@@ -121,6 +121,20 @@ describe('Importar JSON (US5-3–US5-6, FR-028, FR-029)', () => {
     expect(posts).toEqual([]);
   });
 
+  it('names the field of each import error', async () => {
+    fakeServer(storedState(INCOMPLETE_KIT));
+    const { user } = await openForm();
+    const bad = {
+      ...EXPORT,
+      sections: { brandKit: { ...COMPLETE_KIT, voice: { ...COMPLETE_KIT.voice, tono: 'x' } } },
+    };
+    await user.upload(fileInput(), jsonFile(JSON.stringify(bad)));
+    const alert = await screen.findByRole('alert');
+    expect(
+      within(alert).getByText('sections.brandKit.voice.tono: Campo desconocido.'),
+    ).toBeTruthy();
+  });
+
   it('a valid file asks to replace (mentioning unsaved changes), imports and hydrates the form', async () => {
     const posts = fakeServer(storedState(INCOMPLETE_KIT));
     const { user } = await openForm();

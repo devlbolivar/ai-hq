@@ -33,7 +33,8 @@ describe('ListField (ui-contract "Formulario")', () => {
     expect(screen.getByRole('textbox', { name: 'Pilar 1' })).toBe(boxes[0]);
     expect(screen.getByRole('textbox', { name: 'Pilar 2' })).toBe(boxes[1]);
     expect(boxes[0]!.getAttribute('data-field')).toBe('pillars.0');
-    expect(boxes[0]!.getAttribute('maxlength')).toBe('60');
+    // Over-long text is not cut: the counter and the validation report it (FR-006, FR-008).
+    expect(boxes[0]!.getAttribute('maxlength')).toBeNull();
   });
 
   it('reports edits with the item index', async () => {
@@ -102,5 +103,19 @@ describe('ListField (ui-contract "Formulario")', () => {
   it('uses a multi-line textbox when asked', () => {
     setup({ multiline: true });
     expect(screen.getByRole('textbox', { name: 'Pilar 1' }).tagName).toBe('TEXTAREA');
+  });
+
+  it('shows a value with line breaks in a multi-line textbox, so nothing is lost', () => {
+    setup({ items: ['Café\nTé'] });
+    const box = screen.getByRole('textbox', { name: 'Pilar 1' }) as HTMLTextAreaElement;
+    expect(box.tagName).toBe('TEXTAREA');
+    expect(box.value).toBe('Café\nTé');
+  });
+
+  it('counts past the maximum instead of cutting the text', () => {
+    setup({ items: ['x'.repeat(61)] });
+    const box = screen.getByRole('textbox', { name: 'Pilar 1' }) as HTMLInputElement;
+    expect(box.value).toHaveLength(61);
+    expect(screen.getByText('61/60')).toBeTruthy();
   });
 });

@@ -107,4 +107,43 @@ describe('AgentContextDialog (US4, FR-018–FR-021)', () => {
     expect(store.getState().contextAgentId).toBeNull();
     expect(store.getState().selection.agentId).toBe('copywriter');
   });
+
+  it('importing a complete kit from the blocked context shows the context right away', async () => {
+    let current: unknown = {
+      state: 'invalid',
+      issues: [
+        { path: [], code: 'not_canonical', message: 'El brand kit guardado no está normalizado.' },
+      ],
+    };
+    server.use(
+      http.post('/api/import', () => {
+        current = storedState(COMPLETE_KIT);
+        return HttpResponse.json({
+          imported: ['brandKit'],
+          state: current as Record<string, unknown>,
+        });
+      }),
+    );
+    const { user } = setup(() => HttpResponse.json(current as Record<string, unknown>));
+    const dialog = screen.getByRole('dialog', { name: 'Contexto de Copywriter' });
+    await within(dialog).findByText('Generación bloqueada: el brand kit guardado no es válido');
+    const file = new File(
+      [
+        JSON.stringify({
+          format: 'ai-hq-export',
+          version: 1,
+          exportedAt: '2026-11-28T10:00:00.000Z',
+          sections: { brandKit: COMPLETE_KIT },
+        }),
+      ],
+      'kit.json',
+      { type: 'application/json' },
+    );
+    await user.upload(dialog.querySelector<HTMLInputElement>('input[type="file"]')!, file);
+    await user.click(await screen.findByRole('button', { name: 'Confirmar' }));
+    expect(await contextBox()).toBeTruthy();
+    expect(
+      within(dialog).queryByText('Generación bloqueada: el brand kit guardado no es válido'),
+    ).toBeNull();
+  });
 });
