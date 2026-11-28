@@ -1,7 +1,6 @@
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-// TODO(Claude): import from @ai-hq/shared
-import { IMPORT_MAX_BYTES } from '../../../packages/shared/src/exportEnvelope';
+import { IMPORT_MAX_BYTES } from '@ai-hq/shared';
 import type { BrandKitRepository } from './brandKit/repository';
 import { brandKitRoutes } from './brandKit/routes';
 import { exchangeRoutes } from './exchange/routes';

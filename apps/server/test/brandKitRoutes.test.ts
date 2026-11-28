@@ -2,14 +2,13 @@ import { EMPTY_BRAND_KIT, evaluateCompleteness } from '@ai-hq/domain';
 import type { BrandKit } from '@ai-hq/domain';
 import { sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-// TODO(Claude): import from @ai-hq/shared
 import {
   brandKitResponseSchema,
   errorResponseSchema,
   healthResponseSchema,
   invalidResponseSchema,
   storedStateSchema,
-} from '../../../packages/shared/src/api';
+} from '@ai-hq/shared';
 import { createApp } from '../src/app';
 import { createBrandKitRepository } from '../src/brandKit/repository';
 import { openDatabase } from '../src/db/client';

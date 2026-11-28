@@ -1,12 +1,9 @@
 import { EMPTY_BRAND_KIT, canGenerate, generationMissing } from '@ai-hq/domain';
 import type { NetworkId } from '@ai-hq/domain';
 import { Hono } from 'hono';
-// TODO(Claude): import from @ai-hq/shared
-import { generationCheckRequestSchema } from '../../../../packages/shared/src/api';
-// TODO(Claude): import from @ai-hq/shared
-import type { GenerationGateResult } from '../../../../packages/shared/src/api';
-// TODO(Claude): import from @ai-hq/shared
-import { shapeIssues } from '../../../../packages/shared/src/brandKit';
+import { generationCheckRequestSchema } from '@ai-hq/shared';
+import type { GenerationGateResult } from '@ai-hq/shared';
+import { shapeIssues } from '@ai-hq/shared';
 import type { BrandKitRepository } from '../brandKit/repository';
 
 export type { GenerationGateResult };

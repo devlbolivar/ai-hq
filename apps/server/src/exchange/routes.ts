@@ -1,13 +1,7 @@
 import { EMPTY_BRAND_KIT } from '@ai-hq/domain';
 import { Hono } from 'hono';
-// TODO(Claude): import from @ai-hq/shared
-import {
-  EXPORT_FORMAT,
-  EXPORT_VERSION,
-  parseExportFile,
-} from '../../../../packages/shared/src/exportEnvelope';
-// TODO(Claude): import from @ai-hq/shared
-import type { AiHqExport } from '../../../../packages/shared/src/exportEnvelope';
+import { EXPORT_FORMAT, EXPORT_VERSION, parseExportFile } from '@ai-hq/shared';
+import type { AiHqExport } from '@ai-hq/shared';
 import type { AppOptions } from '../app';
 import type { BrandKitState } from '../brandKit/repository';
 

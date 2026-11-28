@@ -1,6 +1,5 @@
 import { Hono } from 'hono';
-// TODO(Claude): import from @ai-hq/shared
-import { parseBrandKit } from '../../../../packages/shared/src/brandKit';
+import { parseBrandKit } from '@ai-hq/shared';
 import type { AppOptions } from '../app';
 
 export function brandKitRoutes({ repository, clock }: AppOptions) {

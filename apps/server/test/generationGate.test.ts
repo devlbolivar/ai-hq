@@ -1,12 +1,11 @@
 import { EMPTY_BRAND_KIT, canGenerate, generationMissing } from '@ai-hq/domain';
 import type { BrandKit, NetworkId } from '@ai-hq/domain';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-// TODO(Claude): import from @ai-hq/shared
 import {
   errorResponseSchema,
   generationCheckResponseSchema,
   invalidResponseSchema,
-} from '../../../packages/shared/src/api';
+} from '@ai-hq/shared';
 import { createApp } from '../src/app';
 import { createBrandKitRepository } from '../src/brandKit/repository';
 import { openDatabase } from '../src/db/client';

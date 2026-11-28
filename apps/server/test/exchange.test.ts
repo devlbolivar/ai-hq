@@ -1,13 +1,12 @@
 import { BRAND_LIMITS, EMPTY_BRAND_KIT, LANGUAGES, NETWORKS, NETWORK_FORMATS } from '@ai-hq/domain';
 import type { BrandKit } from '@ai-hq/domain';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-// TODO(Claude): import from @ai-hq/shared
 import {
   aiHqExportSchema,
   errorResponseSchema,
   importResponseSchema,
   invalidResponseSchema,
-} from '../../../packages/shared/src/api';
+} from '@ai-hq/shared';
 import { createApp } from '../src/app';
 import { createBrandKitRepository } from '../src/brandKit/repository';
 import { openDatabase } from '../src/db/client';

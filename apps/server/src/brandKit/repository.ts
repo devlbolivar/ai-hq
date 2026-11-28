@@ -2,14 +2,8 @@ import { evaluateCompleteness, isCanonical } from '@ai-hq/domain';
 import type { BrandKit } from '@ai-hq/domain';
 import { eq } from 'drizzle-orm';
 import type { SqliteRemoteDatabase } from 'drizzle-orm/sqlite-proxy';
-// TODO(Claude): import from @ai-hq/shared
-import {
-  dateTimeSchema,
-  storedStateSchema,
-  validateBrandKitInput,
-} from '../../../../packages/shared/src/brandKit';
-// TODO(Claude): import from @ai-hq/shared
-import type { Issue } from '../../../../packages/shared/src/brandKit';
+import { dateTimeSchema, storedStateSchema, validateBrandKitInput } from '@ai-hq/shared';
+import type { Issue } from '@ai-hq/shared';
 import { brandKitTable } from '../db/schema';
 
 const BRAND_KIT_ID = 1;
