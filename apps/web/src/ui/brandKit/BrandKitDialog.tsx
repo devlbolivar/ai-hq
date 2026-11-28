@@ -297,6 +297,8 @@ function BrandKitForm({ initial, focusMissing, onDirtyChange, onClose }: BrandKi
   return (
     <form
       ref={root}
+      // The domain validates (FR-008): native constraints (max=21…) must not block the submit.
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         void submit();

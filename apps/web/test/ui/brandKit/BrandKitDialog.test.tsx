@@ -161,6 +161,11 @@ describe('BrandKitDialog — brand fields (US1, FR-001–FR-008)', () => {
     expect(document.activeElement).toBe(pillar);
   });
 
+  it('leaves validation to the domain: the form does not use native constraint validation', async () => {
+    const { dialog } = await openDialog();
+    expect(dialog.querySelector('form')!.noValidate).toBe(true);
+  });
+
   it('server 400: errors next to each field with the original indices, focus on the first', async () => {
     respondWith(storedState({ ...INCOMPLETE_KIT, ctas: ['Uno', 'Dos'] }));
     server.use(
