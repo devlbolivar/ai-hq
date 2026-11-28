@@ -77,8 +77,9 @@ desde 0: la web los usa para colocar el error junto al campo.
 ```ts
 function evaluateCompleteness(kit: BrandKit): Completeness
 // Sobre CUALQUIER kit (también el borrador): un campo cuenta como presente si no está vacío tras
-// recortar (listas: ≥ 1 elemento no vacío) Y no tiene errores de validateBrandKit en su path (una
-// lista cuenta si tiene ≥ 1 elemento no vacío sin error). Cada red se evalúa de forma independiente.
+// recortar Y no tiene errores de validateBrandKit en su path. Una lista cuenta si no tiene error en su
+// propio path (too_many) y ≥ 1 elemento no vacío sin error en el suyo (['Marca', ' marca '] cuenta).
+// Cada red se evalúa de forma independiente.
 
 function missingLabels(c: Completeness): readonly string[]
 // marca primero (orden del formulario); después, si readyNetworks está vacío: lo que falta a cada red
@@ -118,15 +119,18 @@ function buildBrandBlock(kit: BrandKit): string
 //   - Instagram ({handle}): objetivo Comunidad; 4 publicaciones por semana; formatos preferidos: Reel, Carrusel
 //   </brand_kit>
 // Solo redes 'ready', en orden NETWORKS. Valores multilínea: cada salto de línea interno va seguido de
-// dos espacios. Dentro de un valor, "<brand_kit>" → "<\brand_kit>" y "</brand_kit>" → "<\/brand_kit>".
+// dos espacios (así un "## encabezado" de un valor nunca empieza línea). Dentro de un valor,
+// "<brand_kit>" → "<\brand_kit>" y "</brand_kit>" → "<\/brand_kit>".
 // Sin recortes ni resúmenes del texto del usuario.
 
 function buildAgentContext(kit: BrandKit, systemPrompt: string): AgentContextResult
-// ok: `${ZERO_INVENTION_RULE}\n\n${buildBrandBlock(kit)}\n\n${cleanSystemPrompt(systemPrompt)}`
+// ok: `${ZERO_INVENTION_RULE}\n\n${buildBrandBlock(kit)}\n\n${prompt}` donde prompt =
+// cleanSystemPrompt(systemPrompt) con el mismo escape de "<brand_kit>"/"</brand_kit>" que los valores
+// (los delimitadores aparecen exactamente una vez en todo el contexto).
 // !evaluateCompleteness(kit).complete: { ok: false, completeness }
 
 function canGenerate(kit: BrandKit, network: NetworkId): GenerationCheck
-// brand_incomplete (prioritario) | network_unavailable | allowed
+// brand_incomplete (prioritario) | network_unavailable | allowed; los dos bloqueos llevan `network`
 
 function generationMissing(check: GenerationCheck): readonly string[]
 // [] si allowed; si no: etiquetas de missingBrand y después las de la red pedida

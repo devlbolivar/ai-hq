@@ -71,7 +71,8 @@ Decisiones técnicas de la Fase 0. Cada una: decisión, razón y alternativas de
   abrir la base: crea el directorio, abre, migra (rechaza un `user_version` mayor que el conocido) y
   expone `close()`. Ruta: `AI_HQ_DB` (relativa al directorio de trabajo si no es absoluta); por
   defecto `data/ai-hq.sqlite` resuelto desde el paquete `apps/server` con `import.meta.url` (ignorado
-  por git); los tests usan `:memory:` o un archivo temporal. `engines` pasa a `>=22.16`.
+  por git); los tests usan `:memory:` o un archivo temporal. `engines` pasa a `^22.22.2 || ^24.15.0 || >=26` (jsdom 31
+  de los tests web exige ese rango, analyze).
 - **Rationale**: el brand kit se lee y escribe siempre entero; un documento JSON da atomicidad gratis,
   ida y vuelta sin pérdidas y orden de listas preservado. `node:sqlite` evita compilar
   `better-sqlite3` (módulo nativo, sin binarios precompilados garantizados para Node 26 en Mac Intel).
@@ -248,3 +249,18 @@ persistencia canónico; caché con `cancelQueries` y `refetch` al abrir; destino
 también en el ratón y atajos reales (`0`, `G`); orden de proyectos de Playwright; `AppProviders` y
 `renderWithClient`; umbrales de cobertura por paquete y test de secretos del bundle; quickstart con base
 temporal y mediciones.
+
+## Analyze cruzado (2026-11-28, Claude + Codex)
+
+`/speckit-analyze` propio y uno independiente de Codex en solo lectura. Hallazgos verificados contra el
+repo y aplicados sin cambiar la spec: esquema de entrada `generationCheckRequestSchema`; `network` en
+los dos motivos de `GenerationBlock`; caso mixto de validación solo con errores de dominio (un error de
+forma devuelve solo los de forma); regla única de completitud de listas; escape de delimitadores
+también en el system prompt; código `not_canonical`; citas de campos en las tareas GREEN; lista "Qué
+falta" en el formulario; "Importar JSON" del aviso con selector propio; foco calculado tras el
+`refetch`; `413` en `check`; `createApp({ repository, clock })` en el plan; proyecto `chromium` sin
+`brand-kit.spec.ts` y RED de T041; `@types/node` de desarrollo en la web con `tsconfig.node.json`;
+rango de Node alineado con jsdom 31; marcas `[P]` corregidas; SC-001 con 2 redes, SC-002 con todos
+los campos y protocolo de SC-007 (smoke ≥ 50 fps + 30 s manuales). Sin cambiar: `Tab` con el foco en
+la página sigue ciclando agentes (decisión pendiente del usuario) y las casillas de Codex se marcan en
+el commit de merge (instrucción del usuario).

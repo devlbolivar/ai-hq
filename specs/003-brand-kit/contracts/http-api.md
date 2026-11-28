@@ -29,8 +29,10 @@ type TransportIssueCode =
   | 'invalid_shape'               // tipo JSON incorrecto o campo obligatorio ausente
   | 'unknown_key'                 // clave no permitida (una por clave, con su path completo)
   | 'invalid_json' | 'invalid_format' | 'unknown_version' | 'missing_section' | 'invalid_date'
+  | 'not_canonical'               // fila guardada válida pero no normalizada (path [])
 interface Issue { path: (string | number)[]; code: TransportIssueCode; message: string }
-const issueSchema   // valida Issue; todas las respuestas de error usan Issue[]
+const issueSchema   // valida Issue; toda lista de errores (`issues`) usa Issue[]; los errores sin
+                    // detalle (`invalid_json`, `read_failed`…) son `{ error }` sin `issues` (matriz)
 ```
 
 Mensajes en español. Paths absolutos respecto al cuerpo: en `PUT` relativos al brand kit
@@ -65,6 +67,14 @@ Mensajes en español. Paths absolutos respecto al cuerpo: en `PUT` relativos al 
   `parseBrandKit(sections.brandKit)` con su path prefijado. El brand kit devuelto está normalizado.
 - `IMPORT_MAX_BYTES = 1_048_576`. La web comprueba `file.size` antes de leer (US5-5).
 
+### Esquemas de entrada
+
+- `PUT /api/brand-kit`: `brandKitShapeSchema` (vía `parseBrandKit`).
+- `POST /api/import`: el texto del archivo, validado con `parseExportFile` (`aiHqExportSchema`).
+- `POST /api/generation/check`: `generationCheckRequestSchema` = `{ network: NetworkId }` estricto
+  (enum de `NETWORKS`); una red desconocida o una clave de más → `400 invalid_request` con sus
+  `issues`. Se exporta desde `api.ts`.
+
 ## Matriz de endpoints
 
 Todas las respuestas de esta tabla tienen esquema exportado en `api.ts` con el nombre indicado.
@@ -98,7 +108,7 @@ Notas:
 - `PUT` y el import leen el cuerpo como texto; `bodyLimit` responde 413 antes de leerlo entero.
 - Estados `missing` / `stored` / `invalid` del `GET`: el repositorio valida lo guardado con el
   **validador de persistencia** (forma + dominio + `isCanonical` + `updatedAt` ISO, data-model); una
-  fila no canónica es `invalid`, no se normaliza en silencio.
+  fila no canónica es `invalid` (error `not_canonical`, `path []`), no se normaliza en silencio.
 - Export: fecha del nombre = `clock()` en hora local del servidor; sin kit guardado,
   `sections.brandKit = EMPTY_BRAND_KIT`.
 - Import: `parseExportFile` y después un único UPSERT; la respuesta lleva el estado guardado en
@@ -120,8 +130,9 @@ Con `createApp` sobre `openDatabase(':memory:')` y un reloj fijo:
 
 - `GET`: `missing`; `stored`; `invalid` con `data` ilegible, con forma incorrecta y con un kit no
   canónico insertados a mano; `500` con un repositorio que falla.
-- `PUT`: válido completo e incompleto; varios errores juntos y en orden, incluido un caso mixto
-  (idioma `'ru'` + nicho de 121 caracteres + `frequency: '4'`); paths con elementos vacíos
+- `PUT`: válido completo e incompleto; varios errores juntos y en orden, incluido un caso mixto de
+  dominio (idioma `'ru'` + nicho de 121 caracteres + frecuencia `22`); un error de forma
+  (`frequency: '4'`) devuelve solo los errores de forma (R1); paths con elementos vacíos
   intercalados; `413`; `invalid_json`; `500` con fallo de escritura sobre una fila existente (lo
   guardado no cambia); dos `PUT` concurrentes (gana el último, ambos 200).
 - Persistencia: cerrar la base, abrir otra sobre el mismo archivo temporal y leer lo mismo (FR-023);
@@ -130,7 +141,7 @@ Con `createApp` sobre `openDatabase(':memory:')` y un reloj fijo:
 - Import: ida y vuelta idéntica con todos los campos al máximo y datos en redes desactivadas
   (SC-003); kit incompleto; batería de SC-004 (no JSON, otro formato, versión desconocida, clave extra
   en el sobre, sección desconocida, brand kit con errores, todo junto) sin cambiar lo guardado; `413`.
-- `check`: `allowed`, los cuatro motivos, faltas de marca y de red juntas, red desconocida, `500`.
+- `check`: `allowed`, los cuatro motivos, faltas de marca y de red juntas, red desconocida, `413`, `500`.
 - `startServer` con puerto efímero: `GET /api/health` responde y `close()` libera.
 - `parseExportFile` y `parseBrandKit` en tests propios de `packages/shared`.
 - Cobertura ≥ 80 % de líneas en `packages/shared/src` y en `apps/server/src` (salvo `main.ts`).

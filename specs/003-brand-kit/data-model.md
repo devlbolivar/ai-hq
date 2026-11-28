@@ -138,8 +138,10 @@ interface Completeness {
 ```
 
 Se evalúa sobre **cualquier** kit (también el borrador sin normalizar, FR-017): un campo cuenta como
-presente si tras recortar no está vacío (listas: al menos un elemento no vacío) **y** no tiene errores
-de validación; así un obligatorio inválido cuenta como ausente para su marca o su red, y cada red
+presente si tras recortar no está vacío **y** no tiene errores de validación en su path. Una lista
+cuenta como presente si no tiene error en su propio path (p. ej. `too_many` en `['pillars']`) y al menos
+uno de sus elementos no vacíos no tiene error (`pillars: ['Marca', ' marca ']` cuenta: el primero es
+válido, aunque el duplicado impida guardar); así un obligatorio inválido cuenta como ausente para su marca o su red, y cada red
 conserva su estado independientemente de las demás. `missingLabels(c)` traduce a los textos de la UI:
 "Nicho", "Voz y tono: ejemplos «no»", "Instagram: formatos preferidos", "Activa al menos una red".
 
@@ -147,7 +149,7 @@ conserva su estado independientemente de las demás. `missingLabels(c)` traduce 
 
 ```ts
 type GenerationBlock =
-  | { readonly reason: 'brand_incomplete'; readonly completeness: Completeness }
+  | { readonly reason: 'brand_incomplete'; readonly network: NetworkId; readonly completeness: Completeness }
   | { readonly reason: 'network_unavailable'; readonly network: NetworkId; readonly completeness: Completeness }
 
 type GenerationCheck = { readonly allowed: true } | ({ readonly allowed: false } & GenerationBlock)
@@ -161,7 +163,8 @@ type AgentContextResult =
   y completo.
 - `buildAgentContext(kit, systemPrompt)`: regla + bloque + `cleanSystemPrompt(systemPrompt)`, o el
   bloqueo si `!complete`.
-- `canGenerate(kit, network)`: `brand_incomplete` si falta marca (prioritario); `network_unavailable` si
+- `canGenerate(kit, network)` (ambos motivos llevan la red pedida, para que `generationMissing` sepa
+  qué red describir): `brand_incomplete` si falta marca (prioritario); `network_unavailable` si
   la red no está `ready`; si no, `allowed: true`. `generationMissing(check)` da las faltas que devuelve
   el servidor: las de la marca y después las de la red pedida ("TikTok: formatos preferidos" o
   "TikTok: red desactivada"), en ese orden, aunque el motivo sea `brand_incomplete`.
@@ -179,7 +182,9 @@ Tabla SQLite `brand_kit` (Drizzle, `apps/server/src/db/schema.ts`):
 - Sin fila → estado `missing`. La lectura usa un validador **de persistencia** distinto del de
   entrada: `data` debe parsear, cumplir la forma, no tener errores de dominio **y** ser canónico
   (`normalizeBrandKit(x)` deepEquals `x`), y `updated_at` debe ser una fecha ISO; si no, `invalid` con
-  sus errores (FR-025; p. ej. una fila con un handle sin `@` es `invalid`, no se normaliza en silencio).
+  sus errores (FR-025; p. ej. una fila con un handle sin `@` es `invalid` con un error `not_canonical`
+  de `path []`, no se normaliza en silencio; JSON ilegible → `invalid_json`, fecha no ISO →
+  `invalid_date`).
   Se guarda solo lo que pasa validación (FR-024, FR-026).
 - Migración por `PRAGMA user_version` (0 → 1 crea la tabla).
 

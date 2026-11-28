@@ -5,7 +5,8 @@ Guía para comprobar la feature de punta a punta. Contratos en [contracts/](./co
 
 ## Requisitos
 
-- Node ≥ 22.16 (`node:sqlite` con `setReturnArrays`; el equipo usa Node 26) y pnpm 12.
+- Node ^22.22.2, ^24.15 o ≥ 26 (`node:sqlite` con `setReturnArrays` y el rango de jsdom 31; el equipo usa Node 26) y
+  pnpm 12.
 - `pnpm install` desde la raíz.
 
 ## Arrancar
@@ -35,7 +36,8 @@ Para no tocar tu base habitual, arranca con una base temporal:
 1. **Primera ejecución** (base temporal nueva): abajo a la derecha aparece "Generación
    bloqueada: crea tu brand kit" y el botón "Brand kit" (US3-1).
 2. **Completar**: "Completar brand kit" abre el formulario con el foco en Nicho. Rellena la marca y
-   activa Instagram con handle `mi.marca`, objetivo Comunidad, 4/semana, Reel y Carrusel. El indicador
+   activa Instagram con handle `mi.marca`, objetivo Comunidad, 4/semana, Reel y Carrusel, y LinkedIn
+   con su perfil completo (SC-001 mide marca + 2 redes). El indicador
    pasa a "Completo"; al guardar, el aviso desaparece en < 1 s y el handle se muestra `@mi.marca`
    (US1-2, US2-2, US2-4, US3-4).
 3. **Persistencia**: recarga la página y reinicia `pnpm dev`: todo sigue igual (US1-2, US1-3).
@@ -51,8 +53,9 @@ Para no tocar tu base habitual, arranca con una base temporal:
 8. **Servidor caído**: para el servidor y recarga: aviso "no se pudo cargar el brand kit" con
    "Reintentar"; arráncalo y pulsa "Reintentar" (US3-6).
 9. **Mediciones**: cronometra el paso 2 con el contenido preparado en un texto aparte (SC-001, < 10
-   min); el aviso desaparece < 1 s tras "Brand kit guardado" (SC-006); el perf e2e mide 60 fps con el
-   aviso visible (SC-007).
+   min); el aviso desaparece < 1 s tras "Brand kit guardado" (SC-006); SC-007 sigue el protocolo de la 002: el
+   smoke e2e exige ≥ 50 fps por muestra durante 10 s con el aviso visible, y la validación manual
+   observa 30 s a 60 fps con el panel de rendimiento.
 10. **Comprobación de generación** (FR-016):
    `curl -s -X POST localhost:8787/api/generation/check -H 'content-type: application/json' -d '{"network":"tiktok"}'`
    → `409` `network_unavailable` mientras TikTok esté a medias.

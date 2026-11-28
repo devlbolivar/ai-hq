@@ -32,7 +32,7 @@ Las e2e de la 001–002 deben seguir pasando con el aviso visible (base vacía e
 | `loading` | "Cargando brand kit…" | — |
 | `missing` | "Generación bloqueada: crea tu brand kit" | lista de faltas, "Completar brand kit" |
 | `incomplete` | "Generación bloqueada: completa el brand kit" | lista de faltas, "Completar brand kit" |
-| `invalid` | "Generación bloqueada: el brand kit guardado no es válido" | lista de errores, "Corregir brand kit" (abre el formulario con un borrador vacío), "Importar JSON" |
+| `invalid` | "Generación bloqueada: el brand kit guardado no es válido" | lista de errores, "Corregir brand kit" (abre el formulario con un borrador vacío), "Importar JSON" (selector de archivo propio: mismo flujo de validación y confirmación que el del formulario) |
 | `read_error` | "Generación bloqueada: no se pudo cargar el brand kit" | "Reintentar" |
 | `complete` | (sin aviso) | — |
 
@@ -44,7 +44,7 @@ el aviso para el estado actual (un componente compartido `BlockedReason`).
 | Elemento | Rol / nombre |
 |---|---|
 | Diálogo | `dialog` / "Brand kit" (`<dialog>` con `showModal()`) |
-| Indicador | `status` / "Completo" o "Incompleto" (se recalcula al editar, FR-017) |
+| Indicador | `status` / "Completo" o "Incompleto" (se recalcula al editar, FR-017); con "Incompleto", lista "Qué falta" con `missingLabels` del borrador (US1-1) |
 | Nicho, Audiencia, Voz y tono | `textbox` con esos nombres (Audiencia y Voz multilínea), contador |
 | Listas | `group` por lista: "Ejemplos «sí»", "Ejemplos «no»", "Pilares de contenido", "CTAs", "Palabras prohibidas", "Links", "Idiomas" |
 | Elemento de lista | `textbox` "Pilar 1", "CTA 2", "Ejemplo «sí» 1", "Palabra prohibida 3"; links: "Link 1: dirección" y "Link 1: etiqueta"; botones "Quitar Pilar 1", "Subir Pilar 2", "Bajar Pilar 1" |
@@ -62,9 +62,10 @@ el aviso para el estado actual (un componente compartido `BlockedReason`).
 | Confirmación | `alertdialog`: "¿Descartar los cambios sin guardar?" / "¿Sustituir el brand kit actual?" (avisa si hay cambios sin guardar) con "Confirmar" y "Cancelar" |
 | Resultado | `status`: "Brand kit guardado", "No se pudo guardar" + "Reintentar", "Brand kit importado", errores de import en una lista `alert` |
 
-- Al abrir: se refresca el brand kit (`refetch`) y el borrador se hidrata con esa lectura; foco en
-  Nicho o, si se abrió desde el aviso o el contexto, en `firstMissingField` (la casilla "Usar
-  Instagram" si no hay ninguna red activa).
+- Al abrir: se refresca el brand kit (`refetch`); mientras llega, el formulario muestra "Cargando…"
+  sin campos editables. El borrador se hidrata con esa lectura y el foco se calcula **después**, sobre
+  ella: Nicho o, si se abrió desde el aviso o el contexto, `firstMissingField` (la casilla "Usar
+  Instagram" si no hay ninguna red activa). Si la lectura falla, "No se pudo cargar" + "Reintentar".
 - Solo un modal de la 003 a la vez: "Completar brand kit" desde el contexto cierra el contexto y abre
   el formulario.
 - Al guardar con errores: nada se guarda, foco en el primer campo con error (FR-008).

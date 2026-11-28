@@ -18,8 +18,8 @@ después shared + servidor (bloque B); Claude, la infraestructura, la web, los e
 
 ## Technical Context
 
-**Language/Version**: TypeScript 5.x (`strict`), Node ≥ 22.16 (`StatementSync.setReturnArrays`;
-`engines` se actualiza; el equipo usa Node 26)
+**Language/Version**: TypeScript 5.x (`strict`), Node ^22.22.2, ^24.15 o ≥ 26 (`StatementSync.setReturnArrays` desde la
+22.16; jsdom 31 exige ese rango; `engines` se actualiza; el equipo usa Node 26)
 
 **Primary Dependencies**: las de la 001–002 más, en `apps/server`: `hono`, `@hono/node-server`,
 `drizzle-orm` (y `tsx` y `@types/node` de desarrollo); en `packages/shared`: `zod`; en `apps/web`:
@@ -28,7 +28,7 @@ después shared + servidor (bloque B); Claude, la infraestructura, la web, los e
 **Storage**: SQLite (archivo `apps/server/data/ai-hq.sqlite`, `AI_HQ_DB`), tabla `brand_kit` de una
 fila con el documento JSON (research R4); `:memory:` en tests
 
-**Testing**: Vitest (proyectos `domain`, `web` y nuevo `server`; cobertura v8), Testing Library +
+**Testing**: Vitest (proyectos `domain`, `web` y nuevos `shared` y `server`; cobertura v8), Testing Library +
 jsdom + MSW, Playwright (Chromium; perf con GPU)
 
 **Target Platform**: navegador de escritorio moderno (ventana ≥ 1024 px) + servidor Node local
@@ -73,6 +73,7 @@ seguir pasando con el aviso en pantalla
 | `msw` (dev) | web | mock de la API en tests de componentes | stubs de `fetch` (no validan el contrato) — stack fijado |
 | `tsx` (dev) | server | ejecutar el servidor en desarrollo con paquetes del workspace en TypeScript fuente | `tsc` + build previo de domain/shared, o type stripping de Node (no resuelve imports sin extensión) |
 | `@types/node` (dev) | server | tipos de `node:sqlite`, `node:fs`, `node:path`, `process` en el servidor | ninguna: TypeScript no trae los tipos de Node |
+| `@types/node` (dev) | web | tipos de `node:os`/`node:path`/`node:fs` en `playwright.config.ts` (base temporal) y `e2e/secrets.spec.ts` (leer `dist/`), en un `tsconfig.node.json` aparte para que `src/` siga sin tipos de Node | `globalThis` con casts (no sirve para importar `node:fs`) |
 
 El driver SQLite es `node:sqlite`, integrado en Node: **no** se añade `better-sqlite3` (nativo).
 
@@ -90,7 +91,7 @@ specs/003-brand-kit/
 ├── data-model.md        # Fase 1
 ├── quickstart.md        # Fase 1
 ├── contracts/
-│   ├── domain-api.md    # API de @ai-hq/domain/brand (fijada antes de delegar el bloque A)
+│   ├── domain-api.md    # API brand de @ai-hq/domain (fijada antes de delegar el bloque A)
 │   ├── http-api.md      # endpoints y esquemas de @ai-hq/shared (fijados antes del bloque B)
 │   └── ui-contract.md   # aviso, formulario, contexto, teclado, hook de pruebas
 ├── checklists/
@@ -110,12 +111,12 @@ packages/domain/
 packages/shared/                   # Bloque B (Codex), index.ts (Claude)
 ├── package.json                   # + zod, @ai-hq/domain
 ├── src/brandKit.ts  api.ts  exportEnvelope.ts  index.ts
-└── test/*.test.ts                 # NUEVO proyecto de Vitest 'shared' (o dentro de 'server')
+└── test/*.test.ts                 # NUEVO proyecto de Vitest 'shared'
 
 apps/server/                       # Bloque B (Codex) salvo main.ts (Claude)
 ├── package.json                   # + hono, @hono/node-server, drizzle-orm, @ai-hq/shared/domain; scripts dev
 ├── src/
-│   ├── app.ts                     # createApp({ db, clock })
+│   ├── app.ts                     # createApp({ repository, clock })
 │   ├── db/client.ts  db/migrate.ts  db/schema.ts
 │   ├── brandKit/repository.ts  brandKit/routes.ts
 │   ├── exchange/routes.ts         # export / import
@@ -148,7 +149,7 @@ apps/web/
 ├── e2e/brand-kit.spec.ts          # NUEVO: proyecto 'brand-kit' (serial, tras 'chromium')
 └── e2e/secrets.spec.ts            # NUEVO: el bundle no contiene el centinela
 
-package.json                        # dev: web + server en paralelo; engines >=22.16
+package.json                        # dev: web + server en paralelo; engines ^22.22.2 || ^24.15.0 || >=26
 vitest.config.ts                    # + proyectos 'server' y 'shared'; umbrales por paquete; coverage excluye main.ts
 ```
 
@@ -159,8 +160,8 @@ contexto); el servidor, de ambos; `shared` depende de `domain`.
 ## Enfoque de implementación (orden TDD sugerido para `/speckit-tasks`)
 
 1. **Infraestructura** (Claude): dependencias y `pnpm install`; proyectos `server`/`shared` de Vitest
-   con un test humo; scripts `dev`; proxy de Vite; `webServer` doble de Playwright con un servidor de
-   arranque mínimo; umbrales de cobertura. Así Codex encuentra el entorno listo.
+   con un test humo; scripts `dev`; proxy de Vite; umbrales de cobertura (el `webServer` doble de
+   Playwright va en la integración B, T041, porque necesita `/api/health`). Así Codex encuentra el entorno listo.
 2. **Bloque A (Codex)**: dominio del brand kit según [domain-api.md](./contracts/domain-api.md), TDD,
    cobertura ≥ 95 %. En paralelo, **Claude**: MSW en el setup de la web, cliente API con fetch
    (contra los esquemas una vez existan; hasta entonces, su esqueleto y el store/teclado `isModalOpen`),
