@@ -74,3 +74,13 @@ describe('AgentPanel — debug orders (FR-034, US5-5)', () => {
     expect(sent).toEqual([['copywriter', order]]);
   });
 });
+
+describe('AgentPanel — "Ver contexto" (003, FR-021)', () => {
+  it('opens the context dialog of the selected agent', async () => {
+    const store = createOfficeStore({ viewport, paused: true });
+    render(<AgentPanel store={store} />);
+    act(() => store.getState().select('copywriter'));
+    screen.getByRole('button', { name: 'Ver contexto' }).click();
+    expect(store.getState().contextAgentId).toBe('copywriter');
+  });
+});
