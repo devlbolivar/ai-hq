@@ -71,7 +71,7 @@ Claude hace T016–T022; mientras hace el B, Claude puede empezar T045–T047 (U
 
 ### Web foundations en paralelo al Bloque A (Claude)
 
-- [ ] T016 [P] RED→GREEN: MSW in `apps/web/test/msw/server.ts` and `apps/web/test/msw/handlers.ts` (default `GET /api/brand-kit` → `{ state: 'missing' }`), started in `apps/web/test/setup.ts` with `onUnhandledRequest: 'error'` and handlers reset after each test; test in `apps/web/test/msw.test.ts` that a `fetch('/api/brand-kit')` gets the default handler (research R8)
+- [x] T016 [P] RED→GREEN: MSW in `apps/web/test/msw/server.ts` and `apps/web/test/msw/handlers.ts` (default `GET /api/brand-kit` → `{ state: 'missing' }`), started in `apps/web/test/setup.ts` with `onUnhandledRequest: 'error'` and handlers reset after each test; test in `apps/web/test/msw.test.ts` that a `fetch('/api/brand-kit')` gets the default handler (research R8)
 - [ ] T017 [P] RED→GREEN: `AppProviders` in `apps/web/src/AppProviders.tsx` (optional `QueryClient` prop) used by `apps/web/src/App.tsx`, and `renderWithClient` in `apps/web/test/renderWithClient.tsx` (new client per call, retries off); `apps/web/test/App.test.tsx` keeps passing (research R8)
 - [ ] T018 RED: store tests in `apps/web/test/state/modal.test.ts` — `brandKitOpen`, `contextAgentId`, `openBrandKit`, `closeBrandKit`, `openContext(agentId)`, `closeContext`, and `isModalOpen()` true with the editor, the brand kit form or the context dialog open; opening the form from the context closes the context (ui-contract "Formulario")
 - [ ] T019 GREEN: implement those fields and actions in `apps/web/src/state/store.ts`
