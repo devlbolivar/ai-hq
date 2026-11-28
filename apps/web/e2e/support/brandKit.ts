@@ -48,14 +48,16 @@ export async function savedBrandKit(request: APIRequestContext): Promise<unknown
 /** Opens the office (paused) and the brand kit form with its fields loaded. */
 export async function openBrandKit(page: Page): Promise<void> {
   await openOffice(page, { paused: true });
-  await page.getByRole('button', { name: 'Brand kit' }).click();
+  await page.getByRole('button', { name: 'Brand kit', exact: true }).click();
   await expect(
-    page.getByRole('dialog', { name: 'Brand kit' }).getByRole('textbox', { name: 'Nicho' }),
+    page
+      .getByRole('dialog', { name: 'Brand kit', exact: true })
+      .getByRole('textbox', { name: 'Nicho' }),
   ).toBeVisible();
 }
 
 export function brandKitDialog(page: Page) {
-  return page.getByRole('dialog', { name: 'Brand kit' });
+  return page.getByRole('dialog', { name: 'Brand kit', exact: true });
 }
 
 export async function saveBrandKit(page: Page): Promise<void> {

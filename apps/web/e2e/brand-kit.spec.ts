@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   addItem,
   brandKitDialog,
@@ -8,7 +8,7 @@ import {
   saveBrandKit,
   savedBrandKit,
 } from './support/brandKit';
-import { readSelection } from './support/hook';
+import { openOffice, readSelection } from './support/hook';
 
 /**
  * Brand kit e2e (003). Project `brand-kit`: runs after `chromium` against the same server, so the
@@ -33,6 +33,11 @@ test.describe('US1 — definir mi marca y guardarla', () => {
     const status = dialog.getByRole('status', { name: 'Estado del brand kit' });
     await expect(status.getByText('Incompleto')).toBeVisible();
     await expect(status.getByText(/Qué falta \(\d+\)/)).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'Generación bloqueada' })
+        .getByText('Generación bloqueada: crea tu brand kit'),
+    ).toBeVisible();
   });
 
   test('a partial save keeps the niche after a reload (US1-4)', async ({ page }) => {
@@ -271,5 +276,131 @@ test.describe('US2 — configurar mis redes', () => {
         .getByRole('group', { name: 'YouTube: formatos preferidos' })
         .getByRole('checkbox', { name: 'Video' }),
     ).toBeChecked();
+  });
+});
+
+type Box = { x: number; y: number; width: number; height: number };
+
+test.describe('US3 — saber si la generación está bloqueada y por qué', () => {
+  const notice = (page: Page) => page.getByRole('region', { name: 'Generación bloqueada' });
+  const brandKitState = (page: Page) =>
+    page.evaluate(() =>
+      (window as unknown as { __AIHQ__: { brandKitState(): string } }).__AIHQ__.brandKitState(),
+    );
+
+  test('"Completar brand kit" opens the form focused on the first missing field (US3-2)', async ({
+    page,
+    request,
+  }) => {
+    await putBrandKit(request, { ...FULL_KIT, audience: '' });
+    await openOffice(page, { paused: true });
+    await expect.poll(() => brandKitState(page)).toBe('incomplete');
+    await notice(page).getByRole('button', { name: 'Completar brand kit' }).click();
+    await expect(brandKitDialog(page).getByRole('textbox', { name: 'Audiencia' })).toBeFocused();
+  });
+
+  test('saving a complete kit hides the notice in under 1 s, without reloading (US3-4, SC-006)', async ({
+    page,
+    request,
+  }) => {
+    await putBrandKit(request, { ...FULL_KIT, audience: '' });
+    await openOffice(page, { paused: true });
+    await notice(page).getByRole('button', { name: 'Completar brand kit' }).click();
+    await brandKitDialog(page).getByRole('textbox', { name: 'Audiencia' }).fill(FULL_KIT.audience);
+    await saveBrandKit(page);
+    await expect(notice(page)).toBeHidden({ timeout: 1000 });
+    expect(await brandKitState(page)).toBe('complete');
+  });
+
+  test('removing the only pillar brings the notice back (US3-5)', async ({ page, request }) => {
+    await putBrandKit(request, { ...FULL_KIT, pillars: ['Recetas rápidas'] });
+    await openBrandKit(page);
+    await expect(notice(page)).toBeHidden();
+    await brandKitDialog(page).getByRole('button', { name: 'Quitar Pilar 1' }).click();
+    await saveBrandKit(page);
+    await expect(notice(page)).toContainText('Generación bloqueada: completa el brand kit');
+    await brandKitDialog(page).getByRole('button', { name: 'Cerrar' }).click();
+    await notice(page)
+      .getByText(/Qué falta/)
+      .click();
+    await expect(notice(page).getByText('Pilares de contenido')).toBeVisible();
+  });
+
+  test('TikTok half-filled next to a ready Instagram: no notice, TikTok "No disponible", the gate agrees (US3-3, FR-016)', async ({
+    page,
+    request,
+  }) => {
+    await putBrandKit(request, {
+      ...FULL_KIT,
+      networks: {
+        ...FULL_KIT.networks,
+        tiktok: {
+          active: true,
+          handle: '@mi.marca',
+          objective: 'reach',
+          frequency: 3,
+          formats: [],
+        },
+      },
+    });
+    await openBrandKit(page);
+    await expect(notice(page)).toBeHidden();
+    await expect(
+      brandKitDialog(page).getByRole('group', { name: 'TikTok', exact: true }),
+    ).toContainText('No disponible: formatos preferidos');
+    const tiktok = await request.post('/api/generation/check', { data: { network: 'tiktok' } });
+    expect(tiktok.status()).toBe(409);
+    expect(await tiktok.json()).toEqual({
+      allowed: false,
+      reason: 'network_unavailable',
+      missing: ['TikTok: formatos preferidos'],
+    });
+    const instagram = await request.post('/api/generation/check', {
+      data: { network: 'instagram' },
+    });
+    expect(instagram.status()).toBe(200);
+    expect(await instagram.json()).toEqual({ allowed: true });
+  });
+
+  test('at 1024 px, the expanded notice with debug mode on covers no office control (FR-032)', async ({
+    page,
+    request,
+  }) => {
+    await putBrandKit(request, {
+      ...FULL_KIT,
+      pillars: [],
+      ctas: [],
+      networks: {
+        ...FULL_KIT.networks,
+        instagram: { ...FULL_KIT.networks.instagram, active: false },
+      },
+    });
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await openOffice(page, { paused: true });
+    await page.keyboard.press('1');
+    await page.getByRole('switch').click();
+    await notice(page)
+      .getByText(/Qué falta/)
+      .click();
+    await expect(notice(page).getByText('Activa al menos una red')).toBeVisible();
+    const box = async (locator: Locator) => {
+      const b = await locator.boundingBox();
+      expect(b, String(locator)).not.toBeNull();
+      return b!;
+    };
+    const overlap = (a: Box, b: Box) =>
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+    const column = await box(page.getByTestId('brand-kit-column'));
+    const noticeBox = await box(notice(page));
+    for (const control of [
+      page.getByRole('region', { name: 'Equipo' }),
+      page.getByLabel('Agente seleccionado'),
+      page.getByRole('button', { name: 'Recentrar' }),
+      page.getByRole('switch'),
+    ]) {
+      const other = await box(control);
+      expect(overlap(noticeBox, other), `notice vs ${String(control)}`).toBe(false);
+      expect(overlap(column, other), `column vs ${String(control)}`).toBe(false);
+    }
   });
 });
