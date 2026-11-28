@@ -153,12 +153,16 @@ describe('useSaveBrandKit (FR-008, FR-024, research R7)', () => {
   });
 
   it('a GET started before the save does not overwrite the saved state', async () => {
-    let releaseGet: () => void = () => undefined;
+    let releaseGet: (() => void) | null = null;
     let gets = 0;
+    let staleAnswered = false;
     server.use(
       http.get('/api/brand-kit', async () => {
         gets += 1;
-        if (gets === 2) await new Promise<void>((resolve) => (releaseGet = resolve));
+        if (gets === 2) {
+          await new Promise<void>((resolve) => (releaseGet = resolve));
+          staleAnswered = true;
+        }
         return HttpResponse.json({ state: 'missing' });
       }),
       http.put('/api/brand-kit', () => HttpResponse.json(storedState(COMPLETE_KIT))),
@@ -169,12 +173,17 @@ describe('useSaveBrandKit (FR-008, FR-024, research R7)', () => {
     });
     await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
     act(() => void result.current.query.refetch());
-    await waitFor(() => expect(gets).toBe(2));
+    await waitFor(() => expect(releaseGet).not.toBeNull());
     await act(async () => {
       await result.current.save.mutateAsync(COMPLETE_KIT);
     });
-    releaseGet();
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    releaseGet!();
+    // Wait until the stale response has really arrived and nothing is fetching any more.
+    await waitFor(() => expect(staleAnswered).toBe(true));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
     expect(client.getQueryData(BRAND_KIT_QUERY_KEY)).toEqual(storedState(COMPLETE_KIT));
   });
 });
