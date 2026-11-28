@@ -31,3 +31,6 @@ test-results/
 !.vscode/extensions.json
 .idea/
 *.log
+
+# Server data (SQLite)
+apps/server/data/
