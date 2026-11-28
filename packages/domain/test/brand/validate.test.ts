@@ -319,6 +319,9 @@ describe('urlKey', () => {
     );
     expect(urlKey('HTTP://LOCALHOST')).toBe('http://localhost');
     expect(urlKey(' PAPEL ')).toBe('PAPEL');
+    expect(urlKey('HTTPS://Ejemplo.COM:InvalidPort/Ruta')).toBe(
+      'https://ejemplo.com:InvalidPort/Ruta',
+    );
   });
 });
 
