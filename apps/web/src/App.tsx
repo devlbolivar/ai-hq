@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { AppProviders } from './AppProviders';
 import { OfficeCanvas } from './render/OfficeCanvas';
 import { BrandKitButton } from './ui/brandKit/BrandKitButton';
+import { BrandKitDialog } from './ui/brandKit/BrandKitDialog';
 import { AgentEditor } from './ui/AgentEditor';
 import { AgentPanel } from './ui/AgentPanel';
 import { DebugToggle } from './ui/DebugToggle';
@@ -34,6 +35,7 @@ export function App({ queryClient }: { readonly queryClient?: QueryClient } = {}
           <BrandKitButton />
         </div>
         <RecenterButton />
+        <BrandKitDialog />
       </main>
     </AppProviders>
   );

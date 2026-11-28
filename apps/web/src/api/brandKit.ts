@@ -40,6 +40,16 @@ export function useBrandKit(): UseQueryResult<BrandKitResponse> {
   return useQuery({ queryKey: BRAND_KIT_QUERY_KEY, queryFn: fetchBrandKit, retry: false });
 }
 
+/**
+ * Reads the saved kit again and writes it to the cache (opening the form or "Ver contexto",
+ * research R7): one request, shared with the notice.
+ */
+export function useRefreshBrandKit(): () => Promise<BrandKitResponse> {
+  const client = useQueryClient();
+  return () =>
+    client.fetchQuery({ queryKey: BRAND_KIT_QUERY_KEY, queryFn: fetchBrandKit, staleTime: 0 });
+}
+
 export function brandKitUiState(query: UseQueryResult<BrandKitResponse>): BrandKitUiState {
   if (query.isPending) return { status: 'loading' };
   if (query.isError) return { status: 'read_error' };

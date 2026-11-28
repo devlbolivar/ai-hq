@@ -15,7 +15,7 @@ afterEach(cleanup);
 
 const newStore = () => createOfficeStore({ viewport: { width: 1280, height: 800 }, paused: true });
 
-function respondWith(body: unknown) {
+function respondWith(body: Parameters<typeof HttpResponse.json>[0]) {
   server.use(http.get('/api/brand-kit', () => HttpResponse.json(body)));
 }
 

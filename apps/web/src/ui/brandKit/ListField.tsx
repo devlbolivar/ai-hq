@@ -111,6 +111,7 @@ export function ListField(props: ListFieldProps) {
       <button
         type="button"
         className={`${SMALL_BUTTON} mt-2`}
+        data-field={`${path}.add`}
         disabled={items.length >= max}
         onClick={props.onAdd}
       >
