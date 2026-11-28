@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-28
 
-**Status**: Clarified (pendiente de aprobación del usuario)
+**Status**: Approved (2026-11-28, aprobada por el usuario tras `/speckit-clarify`)
 
 **Input**: User description: "003-brand-kit — Contexto de marca. Formulario de marca: nicho, audiencia,
 voz y tono (con ejemplos de "sí / no"), pilares de contenido, CTAs, palabras prohibidas, links,
