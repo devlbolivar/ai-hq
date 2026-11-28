@@ -18,8 +18,9 @@ if (typeof HTMLDialogElement !== 'undefined' && !HTMLDialogElement.prototype.sho
 
 /**
  * MSW answers the AI HQ API in component tests (003, research R8): unhandled requests fail the test
- * and per-test overrides (`server.use`) are dropped after each case.
+ * and per-test overrides (`server.use`) are dropped after each case. MSW 3 names the option
+ * `onUnhandledFrame` (`onUnhandledRequest` in MSW 2).
  */
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
