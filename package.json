@@ -11,8 +11,8 @@
     "build": "pnpm --filter @ai-hq/web build",
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "test": "vitest run --maxWorkers=50%",
+    "test:coverage": "vitest run --coverage --maxWorkers=50%",
     "e2e": "pnpm --filter @ai-hq/web e2e",
     "format": "prettier --write ."
   },
