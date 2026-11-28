@@ -8,6 +8,7 @@ import {
   saveBrandKit,
   savedBrandKit,
 } from './support/brandKit';
+import { cleanSystemPrompt, marketingTeam, ZERO_INVENTION_RULE } from '@ai-hq/domain';
 import { openOffice, readSelection } from './support/hook';
 
 /**
@@ -402,5 +403,77 @@ test.describe('US3 — saber si la generación está bloqueada y por qué', () =
       expect(overlap(noticeBox, other), `notice vs ${String(control)}`).toBe(false);
       expect(overlap(column, other), `column vs ${String(control)}`).toBe(false);
     }
+  });
+});
+
+test.describe('US4 — comprobar qué sabe cada agente de mi marca', () => {
+  const contextOf = async (page: Page, key: string, name: string) => {
+    await page.keyboard.press(key);
+    await page
+      .getByRole('region', { name: 'Agente seleccionado' })
+      .getByRole('button', { name: 'Ver contexto' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: `Contexto de ${name}` });
+    const box = dialog.getByRole('textbox', { name: 'Contexto para la IA' });
+    await expect(box).toBeVisible();
+    return { dialog, text: await box.inputValue() };
+  };
+
+  test('Copywriter and Head of Marketing: rule, brand block and their own prompt, in that order (US4-1, US4-2)', async ({
+    page,
+    request,
+  }) => {
+    await putBrandKit(request, {
+      ...FULL_KIT,
+      networks: {
+        ...FULL_KIT.networks,
+        tiktok: {
+          active: true,
+          handle: '@mi.marca',
+          objective: 'reach',
+          frequency: 3,
+          formats: [],
+        },
+      },
+    });
+    await openOffice(page, { paused: true });
+    for (const [key, name] of [
+      ['3', 'Copywriter'],
+      ['1', 'Head of Marketing'],
+    ] as const) {
+      const agent = marketingTeam.find((a) => a.name === name)!;
+      const { dialog, text } = await contextOf(page, key, name);
+      const rule = text.indexOf(ZERO_INVENTION_RULE);
+      const open = text.indexOf('<brand_kit>');
+      const close = text.indexOf('</brand_kit>');
+      const prompt = text.indexOf(cleanSystemPrompt(agent.systemPrompt));
+      expect(rule).toBe(0);
+      expect(text.split(ZERO_INVENTION_RULE)).toHaveLength(2);
+      expect(open).toBeGreaterThan(rule);
+      expect(close).toBeGreaterThan(open);
+      expect(prompt).toBeGreaterThan(close);
+      const block = text.slice(open, close);
+      expect(block).toContain('- Instagram (@mi.marca)');
+      expect(block).not.toContain('TikTok');
+      expect(block).not.toContain('YouTube');
+      await dialog.getByRole('button', { name: 'Cerrar' }).click();
+      await expect(dialog).toBeHidden();
+    }
+  });
+
+  test('with an incomplete kit the context shows the blocked reason (US4-3)', async ({
+    page,
+    request,
+  }) => {
+    await putBrandKit(request, { ...FULL_KIT, ctas: [] });
+    await openOffice(page, { paused: true });
+    await page.keyboard.press('3');
+    await page
+      .getByRole('region', { name: 'Agente seleccionado' })
+      .getByRole('button', { name: 'Ver contexto' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Contexto de Copywriter' });
+    await expect(dialog.getByText('Generación bloqueada: completa el brand kit')).toBeVisible();
+    await expect(dialog.getByRole('textbox', { name: 'Contexto para la IA' })).toHaveCount(0);
   });
 });
