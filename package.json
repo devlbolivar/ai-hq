@@ -7,7 +7,7 @@
     "node": ">=22.16"
   },
   "scripts": {
-    "dev": "pnpm --filter @ai-hq/web dev",
+    "dev": "pnpm --parallel --filter @ai-hq/web --filter @ai-hq/server dev",
     "build": "pnpm --filter @ai-hq/web build",
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",
