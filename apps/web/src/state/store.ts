@@ -83,6 +83,8 @@ export interface Notice {
   readonly remainingMs: number;
 }
 
+export type BrandKitFocus = 'default' | 'missing';
+
 export interface OfficeState {
   readonly layout: OfficeLayout;
   readonly viewport: Viewport;
@@ -128,6 +130,19 @@ export interface OfficeState {
   openEditor(agentId: string): void;
   /** Closes the editor without applying anything; the selection stays (FR-032). */
   closeEditor(): void;
+  /** Brand kit form open (003, FR-030). */
+  readonly brandKitOpen: boolean;
+  /** Where the form puts the focus when it opens: Nicho, or the first missing field (FR-015). */
+  readonly brandKitFocus: BrandKitFocus;
+  /** Opens the brand kit form; it closes the context dialog (one 003 modal at a time). */
+  openBrandKit(focus?: BrandKitFocus): void;
+  closeBrandKit(): void;
+  /** Agent whose "Ver contexto" dialog is open (003, FR-021). */
+  readonly contextAgentId: string | null;
+  openContext(agentId: string): void;
+  closeContext(): void;
+  /** True while the agent editor, the brand kit form or the context dialog is open. */
+  isModalOpen(): boolean;
   /**
    * Saves the draft when valid (FR-030, FR-032): updates team and world at once, keeps the
    * simulation and closes the editor. Returns the field errors (`{}` when saved).
@@ -348,6 +363,21 @@ export function createOfficeStore({
       set({ editor: { agentId } });
     },
     closeEditor: () => set({ editor: null }),
+    brandKitOpen: false,
+    brandKitFocus: 'default',
+    openBrandKit: (focus = 'default') =>
+      set({ brandKitOpen: true, brandKitFocus: focus, contextAgentId: null }),
+    closeBrandKit: () => set({ brandKitOpen: false }),
+    contextAgentId: null,
+    openContext: (agentId) => {
+      if (!get().team.some((a) => a.id === agentId)) return;
+      set({ contextAgentId: agentId });
+    },
+    closeContext: () => set({ contextAgentId: null }),
+    isModalOpen: () => {
+      const { editor, brandKitOpen, contextAgentId } = get();
+      return editor !== null || brandKitOpen || contextAgentId !== null;
+    },
     saveAgent: (agentId, draft) => {
       const { team, world } = get();
       const errors = validateAgentDraft(draft, team, agentId);
