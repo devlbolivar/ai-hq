@@ -83,6 +83,9 @@ describe('installTestHook', () => {
         'ringFor',
         'editorOpen',
         'brandKitState',
+        'contentTasks',
+        'taskPhase',
+        'screenPointOfAgent',
       ].sort(),
     );
     expect(hook.ready).toBe(false);
@@ -427,5 +430,54 @@ describe('brandKitState() (003, ui-contract "Hook de pruebas")', () => {
   it('is "loading" when the app gave no reader', () => {
     const { hook } = install();
     expect(hook.brandKitState()).toBe('loading');
+  });
+});
+
+describe('content task readers (004, ui-contract "Hook de pruebas")', () => {
+  it('contentTasks() summarizes the cached tasks, [] without a reader', async () => {
+    const { makeTask, blockedTask } = await import('./fixtures/contentTasks');
+    const review = makeTask('review', { id: 'r1', title: 'Revisar' });
+    const blocked = blockedTask({ id: 'b1', agentId: 'copywriter' });
+    controls = installTestHook(window, createOfficeStore({ viewport }), DEV, {
+      contentTasks: () => [
+        { task: review, revision: 3 },
+        { task: blocked, revision: 2 },
+      ],
+    });
+    expect(window.__AIHQ__!.contentTasks()).toEqual([
+      {
+        id: 'r1',
+        title: 'Revisar',
+        status: 'review',
+        assigneeId: 'scriptwriter',
+        blocked: false,
+        versions: 1,
+        revision: 3,
+      },
+      {
+        id: 'b1',
+        title: 'Reel de lanzamiento',
+        status: 'drafting',
+        assigneeId: 'copywriter',
+        blocked: true,
+        versions: 0,
+        revision: 2,
+      },
+    ]);
+    controls.dispose();
+    const { hook } = install();
+    expect(hook.contentTasks()).toEqual([]);
+  });
+
+  it('taskPhase() reads the phase kind from the store', () => {
+    const { store, hook } = install();
+    expect(hook.taskPhase('t1')).toBeNull();
+    store.getState().setTaskPhases({ t1: { kind: 'working', ms: 10 } });
+    expect(hook.taskPhase('t1')).toBe('working');
+  });
+
+  it('screenPointOfAgent() is the center of the agent body on screen', () => {
+    const { hook } = install();
+    expect(hook.screenPointOfAgent('scriptwriter')).toEqual(hook.agentToScreen('scriptwriter'));
   });
 });
