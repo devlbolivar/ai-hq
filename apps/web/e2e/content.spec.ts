@@ -72,12 +72,12 @@ test('US1: create tasks, see them by status and by network, and keep them after 
     pillar: 'Batch cooking',
   });
   await expect(
-    column(page, /^Brief \(1\)$/).getByRole('button', { name: 'Reel de lanzamiento' }),
+    column(page, /^Brief \(1\)$/).getByRole('button', { name: 'Reel de lanzamiento', exact: true }),
   ).toBeVisible();
 
   await createTask(page, { title: 'Ideas de verano', format: 'Reel' });
   await expect(
-    column(page, /^Idea \(1\)$/).getByRole('button', { name: 'Ideas de verano' }),
+    column(page, /^Idea \(1\)$/).getByRole('button', { name: 'Ideas de verano', exact: true }),
   ).toBeVisible();
 
   await board(page).getByRole('radio', { name: 'Por red' }).check();
@@ -247,7 +247,7 @@ test('US3: request changes, get version 2 with the feedback, approve; reject ano
   await openOffice(page);
   await page.keyboard.press('b');
   await cardOf(page, 'Reel de lanzamiento')
-    .getByRole('button', { name: 'Reel de lanzamiento' })
+    .getByRole('button', { name: 'Reel de lanzamiento', exact: true })
     .click();
   const review = detail(page, 'Reel de lanzamiento');
   await expect(review.getByText(/^Versión 1 de 1 · Scriptwriter/)).toBeVisible();
@@ -281,7 +281,7 @@ test('US3: request changes, get version 2 with the feedback, approve; reject ano
 
   // Another task: rejected with a reason, and no copy or export afterwards (US3-6).
   const title = 'Batería head-of-marketing';
-  await cardOf(page, title).getByRole('button', { name: title }).click();
+  await cardOf(page, title).getByRole('button', { name: title, exact: true }).click();
   await detail(page, title).getByRole('button', { name: 'Rechazar' }).click();
   const confirm = page.getByRole('alertdialog', { name: '¿Rechazar la tarea?' });
   await confirm.getByRole('textbox', { name: 'Motivo (opcional)' }).fill('No encaja este mes');
@@ -289,4 +289,42 @@ test('US3: request changes, get version 2 with the feedback, approve; reject ano
   await expect.poll(async () => (await taskByTitle(page, title)).status).toBe('rejected');
   await expect(detail(page, title).getByRole('button', { name: 'Copiar' })).toHaveCount(0);
   await expect(detail(page, title).getByRole('button', { name: /Exportar/ })).toHaveCount(0);
+});
+
+test('US4: drag cards between columns and move one with the keyboard', async ({ page }) => {
+  // Wide enough for "Idea" … "Aprobada" side by side on the board (it scrolls horizontally).
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await openOffice(page);
+  await page.keyboard.press('b');
+  const columnList = (name: string) =>
+    board(page).getByRole('list', { name: new RegExp(`^${name} \\(\\d+\\)$`) });
+
+  // US4-3: "Idea" → "Aprobada" is rejected with the reason; the card stays.
+  await cardOf(page, 'Ideas de verano').dragTo(columnList('Aprobada'));
+  await expect(board(page).getByRole('alert')).toContainText(
+    'Una tarea solo se aprueba desde En revisión',
+  );
+  expect((await taskByTitle(page, 'Ideas de verano')).status).toBe('idea');
+
+  // US4-1: a review card dropped on "Aprobada" is approved.
+  await cardOf(page, 'Carrusel de recetas').dragTo(columnList('Aprobada'));
+  await expect
+    .poll(async () => (await taskByTitle(page, 'Carrusel de recetas')).status)
+    .toBe('approved');
+
+  // US4-5: the same with the keyboard through "Mover…".
+  const title = 'Batería trend-scout';
+  await cardOf(page, title)
+    .getByRole('button', { name: `Mover «${title}»…` })
+    .focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu', { name: `Mover «${title}»` });
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByRole('menuitem', { name: 'Rechazada' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const confirm = page.getByRole('alertdialog', { name: '¿Rechazar la tarea?' });
+  await confirm.getByRole('button', { name: 'Rechazar' }).click();
+  await expect.poll(async () => (await taskByTitle(page, title)).status).toBe('rejected');
 });
