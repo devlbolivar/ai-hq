@@ -33,13 +33,13 @@ function setup(task: ContentTask) {
   const fake = fakeTaskServer([task]);
   const store = createOfficeStore({ viewport: { width: 1280, height: 800 }, paused: true });
   store.getState().openTaskDetail(task.id);
-  renderWithClient(<TaskDetail store={store} />);
-  return { fake, store, user: userEvent.setup() };
+  const { client } = renderWithClient(<TaskDetail store={store} />);
+  return { fake, store, client, user: userEvent.setup() };
 }
 
 /** A review task with two versions: v1 got feedback, v2 is the latest. */
 async function twoVersions() {
-  const { fake, store, user } = setup(makeTask('review', { id: 't', title: 'Reel' }));
+  const { fake, store, client, user } = setup(makeTask('review', { id: 't', title: 'Reel' }));
   await user.click(await screen.findByRole('button', { name: 'Pedir cambios' }));
   await user.type(screen.getByRole('textbox', { name: 'Feedback' }), 'Hook más corto');
   await user.click(screen.getByRole('button', { name: 'Enviar' }));
@@ -52,6 +52,7 @@ async function twoVersions() {
     body: JSON.stringify({ expectedRevision: row.revision }),
   });
   expect(response.status).toBe(200);
+  await client.invalidateQueries();
   return { fake, store, user };
 }
 

@@ -15,6 +15,7 @@ import { ConfirmDialog } from '../brandKit/ConfirmDialog';
 import { BUTTON } from '../brandKit/styles';
 import { AssignDialog } from './AssignDialog';
 import { BlockedNotice } from './BlockedNotice';
+import { ReviewPanel } from './ReviewDialog';
 import { TaskDialog } from './TaskDialog';
 import { TaskForm } from './TaskForm';
 import { formatCivilDate, formatSchedule } from './time';
@@ -130,7 +131,7 @@ function Detail({
   };
 
   return (
-    <TaskDialog title={task.title} onClose={onClose} className="w-[40rem]">
+    <TaskDialog title={task.title} onClose={onClose} className="w-[52rem]">
       <ul aria-label="Datos de la tarea" className="mt-3 space-y-1 text-sm">
         <Row label="Estado">{STATUS_LABELS[task.status]}</Row>
         <Row label="Red">{networkName(task.platform)}</Row>
@@ -160,6 +161,7 @@ function Detail({
       ) : null}
 
       <BlockedNotice store={store} envelope={envelope} />
+      <ReviewPanel key={task.id} store={store} envelope={envelope} />
 
       <h3 className="mt-4 text-sm font-semibold">Historial</h3>
       <ol aria-label="Historial" className="mt-1 space-y-0.5 text-xs text-slate-300">
