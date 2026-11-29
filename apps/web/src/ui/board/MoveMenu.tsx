@@ -26,7 +26,8 @@ export function MoveMenu({
     button.current?.focus();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    // The office must not see the menu keys (Esc would deselect the agent).
+    // Closed, the office keeps its shortcuts (B, N…); open, it must not see the menu keys.
+    if (!open) return;
     event.stopPropagation();
     if (event.key === 'Escape') {
       event.preventDefault();

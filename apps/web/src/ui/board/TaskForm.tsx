@@ -188,6 +188,8 @@ function OpenForm({
       return;
     }
     if (result.kind === 'invalid') return showIssues(result.issues);
+    // Another tab changed it: show the current values before anything is sent again (T079-08).
+    if (result.kind === 'stale') setDraft(draftOf(result.current));
     setFailure(result.message);
   };
 

@@ -1,6 +1,12 @@
 import { useEffect, useId, useState } from 'react';
 import { useStore } from 'zustand';
-import { NETWORKS, TASK_LIMITS, canStartRound, type ContentTask } from '@ai-hq/domain';
+import {
+  NETWORKS,
+  TASK_LIMITS,
+  canStartRound,
+  type ContentTask,
+  type Violation,
+} from '@ai-hq/domain';
 import { useBrandKit } from '../../api/brandKit';
 import { useTaskCommand, type TaskEnvelope, type TaskMutationResult } from '../../api/contentTasks';
 import type { OfficeStore, TaskAction } from '../../state/store';
@@ -15,6 +21,18 @@ import { failureMessage } from './useAssignTask';
 const DATE_TIME = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
 const networkName = (id: ContentTask['platform']) => NETWORKS.find((n) => n.id === id)?.name ?? id;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** One violation: its message and, below, the field, the value found and the limit (FR-023). */
+function ViolationItem({ violation }: { violation: Violation }) {
+  return (
+    <li>
+      {violation.message}
+      <span className="block text-slate-400">
+        {`${violation.field}: ${violation.actual} (límite ${violation.limit})`}
+      </span>
+    </li>
+  );
+}
 
 type Modal = 'approve' | 'changes' | 'reject' | 'handoff' | null;
 
@@ -38,6 +56,8 @@ export function ReviewPanel({
   const { data: kit } = useBrandKit();
   const [shown, setShown] = useState(latest);
   const [modal, setModal] = useState<Modal>(null);
+  /** Revision on screen when the approval confirmation opened (FR-021a, T079-05). */
+  const [pinned, setPinned] = useState<number | null>(null);
   // From a drop or "Mover…": open the decision after the parent dialog is shown, so the nested
   // modal goes on top of it (both use showModal; the later call wins the top layer).
   useEffect(() => {
@@ -120,7 +140,7 @@ export function ReviewPanel({
               </h4>
               <ul aria-label="Incumplimientos" className="mt-1 list-disc space-y-0.5 pl-5 text-xs">
                 {version.violations.map((v, i) => (
-                  <li key={i}>{v.message}</li>
+                  <ViolationItem key={i} violation={v} />
                 ))}
               </ul>
             </>
@@ -159,7 +179,11 @@ export function ReviewPanel({
             className={PRIMARY_BUTTON}
             disabled={!onLatest || pending}
             onClick={() => {
-              if (violations.length > 0) return setModal('approve');
+              if (violations.length > 0) {
+                setPinned(envelope.revision);
+                setFailure(null);
+                return setModal('approve');
+              }
               void approve
                 .mutateAsync({ ...base, body: { confirmViolations: false } })
                 .then(settle);
@@ -202,9 +226,20 @@ export function ReviewPanel({
       {modal === 'approve' ? (
         <ApproveConfirm
           task={task}
-          onCancel={() => setModal(null)}
+          pending={approve.isPending}
+          failure={failure}
+          onCancel={() => {
+            setModal(null);
+            setFailure(null);
+          }}
           onConfirm={() =>
-            void approve.mutateAsync({ ...base, body: { confirmViolations: true } }).then(settle)
+            void approve
+              .mutateAsync({
+                ...base,
+                revision: pinned ?? envelope.revision,
+                body: { confirmViolations: true },
+              })
+              .then(settle)
           }
         />
       ) : null}
@@ -236,10 +271,14 @@ export function ReviewPanel({
 
 function ApproveConfirm({
   task,
+  pending,
+  failure,
   onConfirm,
   onCancel,
 }: {
   task: ContentTask;
+  pending: boolean;
+  failure: string | null;
   onConfirm(): void;
   onCancel(): void;
 }) {
@@ -253,14 +292,19 @@ function ApproveConfirm({
     >
       <ul className="mt-2 list-disc space-y-0.5 pl-5 text-sm text-amber-200">
         {violations.map((v, i) => (
-          <li key={i}>{v.message}</li>
+          <ViolationItem key={i} violation={v} />
         ))}
       </ul>
+      {failure ? (
+        <p role="alert" className="mt-2 text-sm text-rose-300">
+          {failure}
+        </p>
+      ) : null}
       <div className="mt-4 flex justify-end gap-2">
         <button type="button" className={BUTTON} onClick={onCancel}>
           Cancelar
         </button>
-        <button type="button" className={PRIMARY_BUTTON} onClick={onConfirm}>
+        <button type="button" className={PRIMARY_BUTTON} disabled={pending} onClick={onConfirm}>
           Aprobar igualmente
         </button>
       </div>

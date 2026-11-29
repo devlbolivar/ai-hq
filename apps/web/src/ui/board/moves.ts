@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { availableMoves, type TaskStatus } from '@ai-hq/domain';
+import { availableMoves, canStartRound, type TaskStatus } from '@ai-hq/domain';
 import { useTaskCommand, type TaskEnvelope } from '../../api/contentTasks';
 import type { OfficeStore, TaskAction } from '../../state/store';
 import { failureMessage } from './useAssignTask';
@@ -46,6 +46,12 @@ export function useMoveTask(
         return;
       }
       const action = actionOf(task.status, target);
+      // FR-026: at the version or size limit a new round is refused on every path.
+      const blockedRound = action === 'changes' ? canStartRound(task) : null;
+      if (blockedRound) {
+        store.getState().showTaskNotice({ message: blockedRound.message });
+        return;
+      }
       const violations = task.outputs.at(-1)?.violations.length ?? 0;
       if (action === 'approve' && violations === 0) {
         void approveAsync({
