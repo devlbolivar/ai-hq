@@ -510,7 +510,7 @@ describe('keyboard camera input', () => {
       'neither acts while typing in %s',
       (selector) => {
         const { actions, input } = setup();
-        const [tag, attr] = selector.split('[');
+        const [tag = 'div', attr] = selector.split('[');
         const field = document.createElement(tag);
         if (attr) field.setAttribute('contenteditable', 'true');
         document.body.append(field);

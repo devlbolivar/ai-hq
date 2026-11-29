@@ -159,6 +159,10 @@ function attachInput(app: Application, host: HTMLElement, store: OfficeStore): (
     getViewport: () => store.getState().viewport,
   };
   const modal = { isModalOpen: () => store.getState().isModalOpen() };
+  const board = {
+    toggleBoard: () => store.getState().toggleBoard(),
+    openNewTask: () => store.getState().openNewTask(),
+  };
   const pointer = {
     pointerMove: (screenPoint: Point) => store.getState().pointerMove(screenPoint),
     pointerLeave: () => store.getState().pointerLeave(),
@@ -166,7 +170,13 @@ function attachInput(app: Application, host: HTMLElement, store: OfficeStore): (
   const detachMouse = attachMouse(
     host,
     createMouseInput(
-      { ...camera, ...modal, ...pointer, clickAt: (at: Point) => store.getState().clickAt(at) },
+      {
+        ...camera,
+        ...modal,
+        ...pointer,
+        clickAt: (at: Point) => store.getState().clickAt(at),
+        isDraggingTask: () => store.getState().dragTaskId !== null,
+      },
       host,
     ),
   );
@@ -180,6 +190,7 @@ function attachInput(app: Application, host: HTMLElement, store: OfficeStore): (
     ...camera,
     ...modal,
     ...selection,
+    ...board,
     toggleDebug: () => store.getState().toggleDebug(),
   });
   const detachKeyboard = attachKeyboard(window, keyboard);

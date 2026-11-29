@@ -16,7 +16,14 @@ export interface KeyboardCameraActions {
   deselect(): void;
   /** `Space`: pauses or resumes the simulation (FR-020). */
   togglePause(): void;
-  /** While a modal (agent editor, brand kit form, context dialog) is open no shortcut acts (FR-029, 003 FR-030). */
+  /** `B`: opens or closes the content board (004, FR-028). */
+  toggleBoard(): void;
+  /** `N`: opens "Nueva tarea" (and the board). */
+  openNewTask(): void;
+  /**
+   * While a modal (agent editor, brand kit form, context dialog, task dialog) is open no shortcut
+   * acts (FR-029, 003 FR-030, 004 FR-028).
+   */
   isModalOpen(): boolean;
 }
 
@@ -88,6 +95,10 @@ export function createKeyboardInput(actions: KeyboardCameraActions): KeyboardInp
       } else if (key === 'g') {
         // Holding G must not flicker debug mode on and off.
         if (!event.repeat) actions.toggleDebug();
+      } else if (key === 'b') {
+        if (!event.repeat) actions.toggleBoard();
+      } else if (key === 'n') {
+        if (!event.repeat) actions.openNewTask();
       } else {
         return;
       }
