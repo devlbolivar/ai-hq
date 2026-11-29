@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { act, cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, screen, within } from '@testing-library/react';
 import { createOfficeStore } from '../../src/state/store';
 import userEvent from '@testing-library/user-event';
 import { AgentPanel } from '../../src/ui/AgentPanel';

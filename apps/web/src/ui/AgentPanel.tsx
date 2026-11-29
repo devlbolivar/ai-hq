@@ -2,6 +2,7 @@ import { useStore } from 'zustand';
 import { agentColorHex, type Order } from '@ai-hq/domain';
 import { STATUS_LABELS, toCss } from '../render/palette';
 import { officeStore, type OfficeStore } from '../state/store';
+import { AgentTaskLine } from './AgentTaskLine';
 
 const DEBUG_ORDERS: readonly { label: string; order: Order }[] = [
   { label: 'Trabajar', order: { type: 'activity', activity: 'work' } },
@@ -40,6 +41,7 @@ export function AgentPanel({ store = officeStore }: { store?: OfficeStore }) {
       </div>
       <p className="mt-1 text-xs text-slate-400">{profile.role}</p>
       <p className="mt-2 text-sm">{STATUS_LABELS[status]}</p>
+      <AgentTaskLine store={store} agentId={profile.id} />
       <button
         type="button"
         onClick={() => store.getState().openEditor(profile.id)}
