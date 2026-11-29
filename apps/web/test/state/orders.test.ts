@@ -21,6 +21,14 @@ describe('orders from the store (FR-020, FR-034)', () => {
     expect(store.getState().sim).toEqual(expected.sim);
   });
 
+  it('a quiet order (task director retries, 004) reports NO_FREE_SPOT without the notice', () => {
+    const store = debugStore();
+    store.getState().sendOrder('copywriter', review);
+    const result = store.getState().sendOrder('designer', review, { quiet: true });
+    expect(result).toEqual({ ok: false, reason: 'NO_FREE_SPOT' });
+    expect(store.getState().notice).toBeNull();
+  });
+
   it('shows "Sin sitio libre" when there is no free point and clears it after a while', () => {
     const store = debugStore();
     store.getState().sendOrder('copywriter', review);
