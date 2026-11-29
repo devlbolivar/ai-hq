@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useStore } from 'zustand';
 import {
   FORMAT_LABELS,
@@ -117,8 +117,15 @@ function Detail({
   const team = useStore(store, (s) => s.team);
   const { data: kit } = useBrandKit();
   const remove = useDeleteTask();
-  const [editing, setEditing] = useState(action === 'edit');
-  const [assigning, setAssigning] = useState(action === 'assign');
+  const [editing, setEditing] = useState(false);
+  const [assigning, setAssigning] = useState(false);
+  // After the detail dialog is shown, so the nested modal opens on top of it.
+  useEffect(() => {
+    if (action === 'edit') setEditing(true);
+    if (action === 'assign') setAssigning(true);
+    // Only on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 

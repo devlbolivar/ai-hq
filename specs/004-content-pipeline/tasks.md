@@ -190,7 +190,7 @@ equivalente de teclado.
 
 - [x] T065 [US4] RED: column drop and move menu tests in `apps/web/test/ui/board/MoveMenu.test.tsx` and `apps/web/test/ui/board/Column.test.tsx` — valid columns highlighted from `availableMoves`; dropping on each valid target opens the same dialog as its button (approve, request changes, reject, assign, "Editar tarea" for idea ↔ brief; schedule, publish and unschedule targets are added in T068–T069 once their dialogs exist) and cancelling leaves the card; invalid drop → reason notice and card unchanged; network view columns are not drop targets; "Mover…" menu lists only `availableMoves` and runs the same actions (US4-1–US4-5; FR-031, FR-032)
 - [x] T066 [US4] GREEN: implement drop targets in `apps/web/src/ui/board/Column.tsx` and `apps/web/src/ui/board/MoveMenu.tsx` (incl. the "Asignar a…" entry of T059)
-- [ ] T067 [US4] E2E in `apps/web/e2e/content.spec.ts`: drag an "Idea" card to "Aprobada" → reason, card stays; drag a review task to "Aprobada" → approved; move a card with the keyboard through "Mover…" (US4)
+- [x] T067 [US4] E2E in `apps/web/e2e/content.spec.ts`: drag an "Idea" card to "Aprobada" → reason, card stays; drag a review task to "Aprobada" → approved; move a card with the keyboard through "Mover…" (US4)
 
 ---
 

@@ -36,12 +36,18 @@ export function ReviewPanel({
   const team = useStore(store, (s) => s.team);
   const { data: kit } = useBrandKit();
   const [shown, setShown] = useState(latest);
-  const [modal, setModal] = useState<Modal>(() =>
-    envelope.task.status === 'review' &&
-    (action === 'approve' || action === 'changes' || action === 'reject')
-      ? action
-      : null,
-  );
+  const [modal, setModal] = useState<Modal>(null);
+  // From a drop or "Mover…": open the decision after the parent dialog is shown, so the nested
+  // modal goes on top of it (both use showModal; the later call wins the top layer).
+  useEffect(() => {
+    if (
+      envelope.task.status === 'review' &&
+      (action === 'approve' || action === 'changes' || action === 'reject')
+    )
+      setModal(action);
+    // Only on open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [failure, setFailure] = useState<string | null>(null);
   const approve = useTaskCommand('approve');
   const requestChanges = useTaskCommand('request-changes');
