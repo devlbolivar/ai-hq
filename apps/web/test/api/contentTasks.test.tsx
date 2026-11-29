@@ -283,3 +283,19 @@ describe('task mutations (TanStack Query: cancelQueries + setQueryData)', () => 
     expect(cached(client)?.map((e) => e.task.id)).toEqual(['t2']);
   });
 });
+
+describe('a task deleted elsewhere (T079-11)', () => {
+  it('a 404 is a typed not_found and the task leaves the cache', async () => {
+    const fake = fakeTaskServer([makeTask('drafting', { id: 't1' })]);
+    const { client, Wrapper } = wrapper();
+    await loaded(client, Wrapper);
+    fake.rows.delete('t1');
+    const { result } = renderHook(() => useTaskCommand('produce'), { wrapper: Wrapper });
+    let outcome: TaskMutationResult | undefined;
+    await act(async () => {
+      outcome = await result.current.mutateAsync({ taskId: 't1', revision: 1, body: {} });
+    });
+    expect(outcome).toEqual({ ok: false, kind: 'not_found', message: 'La tarea ya no existe' });
+    expect(cached(client)).toEqual([]);
+  });
+});
