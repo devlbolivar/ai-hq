@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { importBrandKit, INCOMPLETE_KIT } from './support/brandKit';
+import { tasksExport } from './support/contentTasks';
 import { openOffice, readAgents, readSelection, viewportOf } from './support/hook';
 
 /** SC-003 smoke (research R10): headless is noisy, so the bar is 50 fps instead of 60. */
@@ -103,6 +104,46 @@ test.describe('SC-003 — rendimiento (smoke headless)', () => {
     console.log('fps samples (6 walking)', samples.join(', '));
     test.info().annotations.push({ type: 'fps', description: samples.join(', ') });
     expect((await readSelection(page)).following).toBe(true);
+    expect(Math.min(...samples)).toBeGreaterThanOrEqual(MIN_FPS);
+  });
+
+  test(`with the board open and 200 tasks, 6 walking agents keep ${MIN_FPS} fps for 10 s (004 SC-007)`, async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(60_000);
+    // Tasks only: the incomplete brand kit of beforeAll stays (no pillars needed for import).
+    const imported = await request.post('/api/import', {
+      data: tasksExport(200, 'Carga'),
+      headers: { 'content-type': 'application/json' },
+    });
+    expect(imported.status(), await imported.text()).toBe(200);
+
+    await openOffice(page);
+    await page.keyboard.press('b');
+    const board = page.getByRole('region', { name: 'Tablero de contenido' });
+    await expect(board.getByRole('list', { name: /^Brief \(100\)$/ })).toBeVisible();
+    await expect(board.getByRole('list', { name: /^Idea \(100\)$/ })).toBeVisible();
+    await page.evaluate(() =>
+      (
+        window as unknown as { __AIHQ__: { test: { patrol(on: boolean): void } } }
+      ).__AIHQ__.test.patrol(true),
+    );
+    await page.keyboard.press('1');
+    await expect.poll(async () => (await readSelection(page)).following).toBe(true);
+    // Warm-up: loading 200 tasks and the first frames are not the sustained rate SC-007 is about;
+    // sample once the counter has reached the bar (it also fails here if it never does).
+    await expect
+      .poll(() => readFps(page), { timeout: 10_000, intervals: [250] })
+      .toBeGreaterThanOrEqual(MIN_FPS);
+
+    const samples: number[] = [];
+    for (let i = 0; i < 10; i++) {
+      await page.waitForTimeout(1000);
+      samples.push(await readFps(page));
+    }
+    console.log('fps samples (board + 200 tasks)', samples.join(', '));
+    test.info().annotations.push({ type: 'fps', description: samples.join(', ') });
     expect(Math.min(...samples)).toBeGreaterThanOrEqual(MIN_FPS);
   });
 });
