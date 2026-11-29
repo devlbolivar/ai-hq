@@ -271,16 +271,13 @@ function isViolation(value: unknown): boolean {
   );
 }
 
-export function validateStoredTask(value: unknown): TaskIssue[] {
-  if (!isRecord(value))
-    return [{ path: [], code: 'invalid_type', message: 'La tarea debe ser un objeto.' }];
-  const issues: TaskIssue[] = [];
-  const invalid: ReportInvalid = (path, message) => {
-    issues.push({ path, code: 'invalid_task', message });
-  };
+type ReportInvalid = (path: IssuePath, message: string) => void;
 
-  // HTTP and import validate the strict document shape first. Keep these guards for direct calls.
-  for (const field of ['title', 'brief', 'platform', 'format', 'pillar', 'priority'] as const) {
+const storedTextFields = ['title', 'brief', 'platform', 'format', 'pillar', 'priority'] as const;
+
+// HTTP and import validate the strict document shape first. Keep these guards for direct calls.
+function checkStoredShape(value: Record<string, unknown>, invalid: ReportInvalid): void {
+  for (const field of storedTextFields) {
     if (typeof value[field] !== 'string') invalid([field], 'Debe ser texto.');
   }
   for (const field of ['tags', 'outputs', 'history', 'feedback', 'handoffs'] as const) {
@@ -292,10 +289,21 @@ export function validateStoredTask(value: unknown): TaskIssue[] {
   if (Array.isArray(value.tags) && !value.tags.every((tag: unknown) => typeof tag === 'string')) {
     invalid(['tags'], 'Las etiquetas deben ser texto.');
   }
+}
+
+export function validateStoredTask(value: unknown): TaskIssue[] {
+  if (!isRecord(value))
+    return [{ path: [], code: 'invalid_type', message: 'La tarea debe ser un objeto.' }];
+  const issues: TaskIssue[] = [];
+  const invalid: ReportInvalid = (path, message) => {
+    issues.push({ path, code: 'invalid_task', message });
+  };
+
+  checkStoredShape(value, invalid);
   if (issues.length) return issues;
   const task = value as unknown as ContentTask;
   issues.push(...validateTaskInput(task, { pillars: [], previousPillar: task.pillar }));
-  for (const field of ['title', 'brief', 'platform', 'format', 'pillar', 'priority'] as const) {
+  for (const field of storedTextFields) {
     if (!isCanonicalText(task[field]) || (field === 'priority' && !task.priority)) {
       invalid([field], 'El texto debe estar recortado y normalizado.');
     }
@@ -322,8 +330,6 @@ export function validateStoredTask(value: unknown): TaskIssue[] {
   }
   return issues;
 }
-
-type ReportInvalid = (path: IssuePath, message: string) => void;
 
 function checkStoredState(task: ContentTask, invalid: ReportInvalid): void {
   if ((task.status === 'idea') === isBriefComplete(task))
@@ -427,6 +433,10 @@ function checkStoredDrafts(task: ContentTask, invalid: ReportInvalid, issues: Ta
   }
 }
 
+function hasValidDecisionMetadata(decision: Record<string, unknown>): boolean {
+  return isCanonicalText(decision.id) && !!decision.id && isUtcInstant(decision.at);
+}
+
 function checkStoredDecisions(task: ContentTask, invalid: ReportInvalid): void {
   const count = task.outputs.length;
   for (const [i, feedback] of task.feedback.entries()) {
@@ -443,9 +453,7 @@ function checkStoredDecisions(task: ContentTask, invalid: ReportInvalid): void {
       invalid(['feedback', i, 'text'], 'El feedback no es válido.');
     }
     if (
-      !isCanonicalText(feedback.id) ||
-      !feedback.id ||
-      !isUtcInstant(feedback.at) ||
+      !hasValidDecisionMetadata(feedback) ||
       (feedback.kind !== 'changes_requested' && feedback.kind !== 'rejected')
     ) {
       invalid(['feedback', i], 'Los metadatos del feedback no son válidos.');
@@ -461,9 +469,7 @@ function checkStoredDecisions(task: ContentTask, invalid: ReportInvalid): void {
     if (!isCanonicalText(handoff.note, limits.note))
       invalid(['handoffs', i, 'note'], 'La nota no es válida.');
     if (
-      !isCanonicalText(handoff.id) ||
-      !handoff.id ||
-      !isUtcInstant(handoff.at) ||
+      !hasValidDecisionMetadata(handoff) ||
       !isAgent(handoff.fromAgentId) ||
       !isAgent(handoff.toAgentId) ||
       handoff.fromAgentId === handoff.toAgentId
