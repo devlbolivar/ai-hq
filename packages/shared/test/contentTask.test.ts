@@ -35,7 +35,7 @@ it('checks the four draft shapes and validates the format-specific kind', () => 
   expect(parseDraftOutput('post', text)).toEqual({ ok: true, draft: text });
   expect(parseDraftOutput('thread', text)).toMatchObject({ ok: false, issues: [{ code: 'invalid_kind' }] });
   expect(parseDraftOutput('thread', { kind: 'thread', posts: ['Uno', 'Dos'], hashtags: [] }).ok).toBe(true);
-  expect(parseDraftOutput('reel', { kind: 'video', title: '', hook: 'Hola', beats: ['Paso'], cta: '', durationSec: 10, aspectRatio: '9:16', caption: '', hashtags: [] }).ok).toBe(true);
+  expect(parseDraftOutput('reel', { kind: 'video', title: '', hook: 'Hola', beats: ['Paso'], cta: 'Sigue', durationSec: 10, aspectRatio: '9:16', caption: '', hashtags: [] }).ok).toBe(true);
   expect(parseDraftOutput('carousel', { kind: 'carousel', slides: [{ title: 'Uno', body: 'Texto' }, { title: 'Dos', body: 'Texto' }], aspectRatio: '1:1', caption: '', hashtags: [] }).ok).toBe(true);
   expect(parseDraftOutput('post', { ...text, extra: true })).toMatchObject({ ok: false, issues: [{ code: 'unknown_key' }] });
 });
