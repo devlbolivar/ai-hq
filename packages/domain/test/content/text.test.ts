@@ -8,6 +8,8 @@ import {
 } from '../../src/content/text';
 import type { ContentTask, DraftOutput } from '../../src/content/types';
 
+declare const TextEncoder: new () => { encode(text: string): Uint8Array };
+
 it.each([
   ['hola', 4],
   ['é', 1],
