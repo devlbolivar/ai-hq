@@ -256,9 +256,9 @@ export function applyCommand(
     }
     case 'schedule': {
       const { date, time, today } = command;
-      if (!isCalendarDate(date) || (time !== null && !isClockTime(time)))
-        return fail('invalid_date');
+      if (!isCalendarDate(date)) return fail('invalid_date');
       if (date < today) return fail('date_in_past');
+      if (time !== null && !isClockTime(time)) return fail('invalid_date');
       return finish(updateTask(task, { status: 'scheduled', schedule: { date, time } }, now));
     }
     case 'unschedule':

@@ -328,6 +328,8 @@ export function validateStoredTask(value: unknown): TaskIssue[] {
   const count = task.outputs.length;
   if (
     count > limits.versions ||
+    (count === limits.versions && task.status === 'drafting') ||
+    (count !== 0 && (task.status === 'idea' || task.status === 'brief')) ||
     (count === 0 &&
       (hasApprovedStatus(task.status) || task.status === 'review' || task.status === 'rejected'))
   ) {
