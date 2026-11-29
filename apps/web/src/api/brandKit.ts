@@ -13,6 +13,7 @@ import {
   invalidResponseSchema,
   storedStateSchema,
   type BrandKitResponse,
+  type ImportResponse,
   type Issue,
   type StoredState,
 } from '@ai-hq/shared';
@@ -94,16 +95,26 @@ export function uiStateOf(data: BrandKitResponse): BrandKitUiState {
   return { status: data.completeness.complete ? 'complete' : 'incomplete', stored: data };
 }
 
-async function readWrite(
-  response: Awaited<ReturnType<typeof request>>,
-  toState: (body: Awaited<ReturnType<typeof request>>) => StoredState,
-): Promise<WriteResult> {
-  if (response.status === 200) return { ok: true, state: toState(response) };
+type RawResponse = Awaited<ReturnType<typeof request>>;
+
+/** A failed write: the validation issues of a 400, or an error for anything else. */
+function writeFailure(response: RawResponse): {
+  readonly ok: false;
+  readonly issues: readonly Issue[];
+} {
   if (response.status === 400) {
     const invalid = invalidResponseSchema.safeParse(response.body);
     if (invalid.success) return { ok: false, issues: invalid.data.issues };
   }
   throw new ApiError('No se pudo guardar', response.status);
+}
+
+async function readWrite(
+  response: RawResponse,
+  toState: (body: RawResponse) => StoredState,
+): Promise<WriteResult> {
+  if (response.status === 200) return { ok: true, state: toState(response) };
+  return writeFailure(response);
 }
 
 /**
@@ -135,19 +146,37 @@ export function useSaveBrandKit() {
   });
 }
 
+/** Result of an import (004, FR-040): the sections it replaced and their new state. */
+export type ImportResult =
+  | {
+      readonly ok: true;
+      readonly imported: ImportResponse['imported'];
+      readonly brandKit: StoredState | null;
+      readonly contentTasks: NonNullable<ImportResponse['contentTasks']> | null;
+    }
+  | { readonly ok: false; readonly issues: readonly Issue[] };
+
 export function useImport() {
   const writeToCache = useWriteToCache();
   return useMutation({
-    mutationFn: async (text: string) =>
-      readWrite(
-        await request('/api/import', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: text,
-        }),
-        (response) => parseBody(importResponseSchema, response).state,
-      ),
-    onSuccess: writeToCache,
+    mutationFn: async (text: string): Promise<ImportResult> => {
+      const response = await request('/api/import', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: text,
+      });
+      if (response.status !== 200) return writeFailure(response);
+      const body = parseBody(importResponseSchema, response);
+      return {
+        ok: true,
+        imported: body.imported,
+        brandKit: body.brandKit ?? null,
+        contentTasks: body.contentTasks ?? null,
+      };
+    },
+    onSuccess: async (result) => {
+      if (result.ok && result.brandKit) await writeToCache({ ok: true, state: result.brandKit });
+    },
   });
 }
 

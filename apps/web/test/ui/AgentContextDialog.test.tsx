@@ -120,7 +120,7 @@ describe('AgentContextDialog (US4, FR-018–FR-021)', () => {
         current = storedState(COMPLETE_KIT);
         return HttpResponse.json({
           imported: ['brandKit'],
-          state: current as Record<string, unknown>,
+          brandKit: current as Record<string, unknown>,
         });
       }),
     );

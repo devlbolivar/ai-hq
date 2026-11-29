@@ -50,7 +50,7 @@ export function ImportJsonButton({
       const result = await importing.mutateAsync(text);
       if (result.ok) {
         setOutcome({ kind: 'imported' });
-        onImported?.(result.state);
+        if (result.brandKit) onImported?.(result.brandKit);
       } else setOutcome({ kind: 'errors', errors: result.issues.map(issueText) });
     } catch {
       setOutcome({ kind: 'errors', errors: ['No se pudo importar'] });

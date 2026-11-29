@@ -45,7 +45,7 @@ export type ImportCheck =
  */
 export async function checkImportFile(file: File): Promise<ImportCheck> {
   if (file.size > IMPORT_MAX_BYTES)
-    return { ok: false, errors: ['Archivo demasiado grande (máximo 1 MB)'] };
+    return { ok: false, errors: ['Archivo demasiado grande (máximo 32 MB)'] };
   const text = await file.text();
   const parsed = parseExportFile(text);
   return parsed.ok ? { ok: true, text } : { ok: false, errors: parsed.issues.map(issueText) };
