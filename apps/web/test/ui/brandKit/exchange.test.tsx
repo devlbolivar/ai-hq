@@ -161,7 +161,7 @@ describe('Importar JSON (US5-3–US5-6, FR-028, FR-029)', () => {
     ).toBeTruthy();
     await user.click(within(confirm).getByRole('button', { name: 'Confirmar' }));
     expect(await screen.findByText('Brand kit importado')).toBeTruthy();
-    expect(posts).toEqual([JSON.stringify(EXPORT)]);
+    expect(posts).toEqual([JSON.stringify(EXPORT_V1)]);
     expect((screen.getByRole('textbox', { name: 'Nicho' }) as HTMLInputElement).value).toBe(
       COMPLETE_KIT.niche,
     );
