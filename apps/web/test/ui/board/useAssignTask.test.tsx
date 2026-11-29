@@ -65,7 +65,7 @@ describe('useAssignTask (US2-1, US2-5–US2-7, FR-017)', () => {
     fake.setGate({ allowed: false, reason: 'network_unavailable', missing: ['Instagram: handle'] });
     const { assign, store, task } = await setup();
     await act(() => assign('t', 'copywriter'));
-    expect(store.getState().taskNotice?.message).toMatch(/Instagram: handle$/);
+    expect(store.getState().taskNotice?.message).toBe('Red no disponible: Instagram: handle');
     expect(task('t')?.status).toBe('brief');
   });
 
@@ -85,5 +85,19 @@ describe('useAssignTask (US2-1, US2-5–US2-7, FR-017)', () => {
     const { assign } = await setup();
     await act(() => assign('gone', 'copywriter'));
     expect(fake.requests).toEqual([]);
+  });
+});
+
+describe('failureMessage of a generation block (US2-7)', () => {
+  it.each([
+    ['brand_incomplete', 'Brand kit incompleto'],
+    ['network_unavailable', 'Red no disponible'],
+    ['brand_kit_missing', 'No hay brand kit'],
+    ['brand_kit_invalid', 'El brand kit guardado no es válido'],
+  ])('%s → "%s: …"', async (reason, label) => {
+    const { failureMessage } = await import('../../../src/ui/board/useAssignTask');
+    expect(
+      failureMessage({ ok: false, kind: 'blocked', reason, missing: ['Nicho'], message: 'x' }),
+    ).toBe(`${label}: Nicho`);
   });
 });
