@@ -16,6 +16,7 @@ import { RecenterButton } from './ui/RecenterButton';
 import { TeamPanel } from './ui/TeamPanel';
 import { Board } from './ui/board/Board';
 import { BoardToggle } from './ui/board/BoardToggle';
+import { DropTargetLabel } from './ui/board/DropTargetLabel';
 import { TaskDetail } from './ui/board/TaskDetail';
 import { TaskForm } from './ui/board/TaskForm';
 
@@ -31,6 +32,7 @@ export function App({ queryClient }: { readonly queryClient?: QueryClient } = {}
         <AgentPanel />
         <AgentEditor />
         <HoverLabel />
+        <DropTargetLabel />
         <PathStatus />
         <PauseIndicator />
         <Notice />

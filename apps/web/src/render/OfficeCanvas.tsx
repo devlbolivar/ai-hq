@@ -16,6 +16,8 @@ import {
 } from '@ai-hq/domain';
 import { attachKeyboard, createKeyboardInput } from '../input/keyboard';
 import { attachMouse, createMouseInput } from '../input/mouse';
+import { attachTaskDrop } from '../input/taskDrop';
+import { useAssignTask } from '../ui/board/useAssignTask';
 import {
   characterPlacements,
   officeStore,
@@ -30,7 +32,7 @@ import { drawFloor } from './drawFloor';
 import { drawDebugOverlay } from './drawDebugOverlay';
 import { drawObject } from './drawObject';
 import { drawOverlay } from './drawOverlay';
-import { drawRing } from './drawRing';
+import { drawRing, ringColor } from './drawRing';
 import { theme } from './palette';
 
 /** Gap between the top of the body and the bubble tail (px at zoom 1). */
@@ -127,8 +129,15 @@ function updateAgents(
     const { pose, seated } = poseFor(agent, layout);
     const selected = selection.agentId === agent.id;
     const color = agentColorHex(profile.color);
-    // Ring in the agent color under the selected one only (FR-027).
-    drawRing(views.character.ring, selected ? color : null);
+    // Ring in the agent color under the selected one (FR-027), white under a drop target (004).
+    drawRing(
+      views.character.ring,
+      ringColor(
+        agent.id,
+        { selected: selection.agentId, dropTarget: state.dropTargetAgentId },
+        color,
+      ),
+    );
     updateCharacterView(
       views.character,
       {
@@ -216,6 +225,10 @@ function applyCamera(root: Container, camera: Camera): void {
 export function OfficeCanvas({ store = officeStore }: { store?: OfficeStore }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const queryClient = useQueryClient();
+  // Read through a ref: the effect below runs once, the mutation changes every render.
+  const assign = useAssignTask(store);
+  const assignRef = useRef(assign);
+  assignRef.current = assign;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -266,7 +279,12 @@ export function OfficeCanvas({ store = officeStore }: { store?: OfficeStore }) {
           if (state.hover !== prev.hover || (state.hover?.type === 'agent' && moved))
             drawOverlay(highlight, state.hover, state.layout, placements);
           if (moved) sortScene(scene, state, placements);
-          if (moved || state.team !== prev.team || state.selection !== prev.selection)
+          if (
+            moved ||
+            state.team !== prev.team ||
+            state.selection !== prev.selection ||
+            state.dropTargetAgentId !== prev.dropTargetAgentId
+          )
             updateAgents(scene, state, placements);
         });
 
@@ -275,7 +293,18 @@ export function OfficeCanvas({ store = officeStore }: { store?: OfficeStore }) {
         );
         store.getState().setViewport({ width: app.screen.width, height: app.screen.height });
 
-        detachInput = attachInput(app, host, store);
+        const detachMouseAndKeys = attachInput(app, host, store);
+        const detachDrop = attachTaskDrop(host, {
+          draggedTaskId: () => store.getState().dragTaskId,
+          agentAt: (point) => store.getState().agentAtScreen(point),
+          setDropTarget: (agentId) => store.getState().setDropTarget(agentId),
+          endDrag: () => store.getState().endTaskDrag(),
+          dropTask: (taskId, agentId) => void assignRef.current(taskId, agentId),
+        });
+        detachInput = () => {
+          detachMouseAndKeys();
+          detachDrop();
+        };
         // One simulation frame per rendered frame (fixed steps inside, research R6).
         app.ticker.add((ticker: Ticker) => store.getState().tick(ticker.deltaMS));
         app.ticker.add(() => hook?.recordFrame(performance.now()));

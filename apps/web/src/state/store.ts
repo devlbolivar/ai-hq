@@ -171,6 +171,8 @@ export interface OfficeState {
   readonly dragTaskId: string | null;
   /** Agent under the pointer while a card is dragged over the canvas. */
   readonly dropTargetAgentId: string | null;
+  /** Agent whose body is under a canvas-host point, or null (drop targets, FR-011). */
+  agentAtScreen(screenPoint: Point): string | null;
   readonly taskPhases: Readonly<Record<string, TaskPhase>>;
   readonly taskNotice: TaskNotice | null;
   showTaskNotice(notice: Omit<TaskNotice, 'id'>): void;
@@ -446,6 +448,15 @@ export function createOfficeStore({
           ? { dropTargetAgentId: agentId }
           : { dropTargetAgentId: null },
       ),
+    agentAtScreen: (screenPoint) => {
+      const { camera, layout, sim } = get();
+      const hit = sceneHitTest(
+        screenToWorld(camera, screenPoint),
+        layout,
+        characterPlacements(sim),
+      );
+      return hit?.type === 'agent' ? hit.id : null;
+    },
     endTaskDrag: () => set({ dragTaskId: null, dropTargetAgentId: null }),
     setTaskPhases: (taskPhases) => set({ taskPhases }),
     isModalOpen: () => {
