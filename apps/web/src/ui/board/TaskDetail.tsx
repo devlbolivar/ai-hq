@@ -13,6 +13,7 @@ import { useContentTasks, useDeleteTask, type TaskEnvelope } from '../../api/con
 import { officeStore, type OfficeStore } from '../../state/store';
 import { ConfirmDialog } from '../brandKit/ConfirmDialog';
 import { BUTTON } from '../brandKit/styles';
+import { AssignDialog } from './AssignDialog';
 import { TaskDialog } from './TaskDialog';
 import { TaskForm } from './TaskForm';
 import { formatCivilDate, formatSchedule } from './time';
@@ -105,6 +106,7 @@ function Detail({
   const { data: kit } = useBrandKit();
   const remove = useDeleteTask();
   const [editing, setEditing] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -186,6 +188,11 @@ function Detail({
           </span>
         ) : null}
         <span className="flex-1" />
+        {task.status === 'brief' ? (
+          <button type="button" className={BUTTON} onClick={() => setAssigning(true)}>
+            Asignar a…
+          </button>
+        ) : null}
         {!FROZEN.includes(task.status) ? (
           <button type="button" className={BUTTON} onClick={() => setEditing(true)}>
             Editar
@@ -203,6 +210,9 @@ function Detail({
           onSaved={() => setEditing(false)}
           onCancel={() => setEditing(false)}
         />
+      ) : null}
+      {assigning ? (
+        <AssignDialog store={store} envelope={envelope} onClose={() => setAssigning(false)} />
       ) : null}
       {confirmDelete ? (
         <ConfirmDialog
