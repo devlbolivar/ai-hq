@@ -85,6 +85,20 @@ export interface Notice {
 
 export type BrandKitFocus = 'default' | 'missing';
 
+/** Content board view (FR-029): one column per status or per network. */
+export type BoardView = 'status' | 'network';
+
+/** Task dialog open over the office (ui-contract "Formulario de tarea", "Detalle y revisión"). */
+export type TaskDialog =
+  { readonly kind: 'new' } | { readonly kind: 'detail'; readonly taskId: string };
+
+/** Visual phase of a drafting task, owned by the task director (ui-contract "Director de tareas"). */
+export type TaskPhase =
+  | { readonly kind: 'to_desk' }
+  | { readonly kind: 'working'; readonly ms: number }
+  | { readonly kind: 'presenting'; readonly waitedMs: number; readonly ms: number }
+  | { readonly kind: 'done' };
+
 export interface OfficeState {
   readonly layout: OfficeLayout;
   readonly viewport: Viewport;
@@ -141,7 +155,30 @@ export interface OfficeState {
   readonly contextAgentId: string | null;
   openContext(agentId: string): void;
   closeContext(): void;
-  /** True while the agent editor, the brand kit form or the context dialog is open. */
+  /** Content board open at the bottom of the screen (004, FR-028); not modal. */
+  readonly boardOpen: boolean;
+  readonly boardView: BoardView;
+  readonly taskDialog: TaskDialog | null;
+  /** Card being dragged (FR-011): the office mouse ignores its gestures meanwhile. */
+  readonly dragTaskId: string | null;
+  /** Agent under the pointer while a card is dragged over the canvas. */
+  readonly dropTargetAgentId: string | null;
+  readonly taskPhases: Readonly<Record<string, TaskPhase>>;
+  toggleBoard(): void;
+  setBoardView(view: BoardView): void;
+  /** `N` / "Nueva tarea": opens the form, and the board if it was closed. */
+  openNewTask(): void;
+  openTaskDetail(taskId: string): void;
+  closeTaskDialog(): void;
+  startTaskDrag(taskId: string): void;
+  /** Ignores ids that are not in the team. */
+  setDropTarget(agentId: string | null): void;
+  endTaskDrag(): void;
+  setTaskPhases(phases: Readonly<Record<string, TaskPhase>>): void;
+  /**
+   * True while the agent editor, the brand kit form, the context dialog or a task dialog is open
+   * (the board itself is not modal).
+   */
   isModalOpen(): boolean;
   /**
    * Saves the draft when valid (FR-030, FR-032): updates team and world at once, keeps the
@@ -374,9 +411,29 @@ export function createOfficeStore({
       set({ contextAgentId: agentId });
     },
     closeContext: () => set({ contextAgentId: null }),
+    boardOpen: false,
+    boardView: 'status',
+    taskDialog: null,
+    dragTaskId: null,
+    dropTargetAgentId: null,
+    taskPhases: {},
+    toggleBoard: () => set((state) => ({ boardOpen: !state.boardOpen })),
+    setBoardView: (boardView) => set({ boardView }),
+    openNewTask: () => set({ boardOpen: true, taskDialog: { kind: 'new' } }),
+    openTaskDetail: (taskId) => set({ taskDialog: { kind: 'detail', taskId } }),
+    closeTaskDialog: () => set({ taskDialog: null }),
+    startTaskDrag: (taskId) => set({ dragTaskId: taskId, dropTargetAgentId: null }),
+    setDropTarget: (agentId) =>
+      set((state) =>
+        agentId === null || state.team.some((a) => a.id === agentId)
+          ? { dropTargetAgentId: agentId }
+          : { dropTargetAgentId: null },
+      ),
+    endTaskDrag: () => set({ dragTaskId: null, dropTargetAgentId: null }),
+    setTaskPhases: (taskPhases) => set({ taskPhases }),
     isModalOpen: () => {
-      const { editor, brandKitOpen, contextAgentId } = get();
-      return editor !== null || brandKitOpen || contextAgentId !== null;
+      const { editor, brandKitOpen, contextAgentId, taskDialog } = get();
+      return editor !== null || brandKitOpen || contextAgentId !== null || taskDialog !== null;
     },
     saveAgent: (agentId, draft) => {
       const { team, world } = get();

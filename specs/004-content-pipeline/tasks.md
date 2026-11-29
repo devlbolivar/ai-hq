@@ -81,8 +81,8 @@ T018–T022; mientras hace el B, Claude hace T040–T042.
 
 ### Web foundations en paralelo al Bloque A (Claude)
 
-- [ ] T018 RED: store tests in `apps/web/test/state/board.test.ts` — `boardOpen`/`toggleBoard`, `boardView` (`status` | `network`), `taskDialog` (`null` | `{ kind: 'new' }` | `{ kind: 'detail', taskId }`), `dragTaskId`, `dropTargetAgentId`, `taskPhases`; `isModalOpen()` true with any task dialog and false with only the board open (ui-contract "Teclado")
-- [ ] T019 GREEN: implement those fields and actions in `apps/web/src/state/store.ts`
+- [x] T018 RED: store tests in `apps/web/test/state/board.test.ts` — `boardOpen`/`toggleBoard`, `boardView` (`status` | `network`), `taskDialog` (`null` | `{ kind: 'new' }` | `{ kind: 'detail', taskId }`), `dragTaskId`, `dropTargetAgentId`, `taskPhases`; `isModalOpen()` true with any task dialog and false with only the board open (ui-contract "Teclado")
+- [x] T019 GREEN: implement those fields and actions in `apps/web/src/state/store.ts`
 - [ ] T020 RED: in `apps/web/test/input/keyboard.test.ts` and `apps/web/test/input/mouse.test.ts` — `B` toggles the board, `N` opens "Nueva tarea" (and the board); neither acts with a modal open or with focus in `input`/`textarea`/`select`/`contenteditable`; while `dragTaskId` is set the mouse ignores pan, zoom, click and wheel (FR-011, FR-028)
 - [ ] T021 GREEN: implement in `apps/web/src/input/keyboard.ts`, `apps/web/src/input/mouse.ts` and pass the predicates from `apps/web/src/render/OfficeCanvas.tsx`
 - [ ] T022 [P] RED→GREEN: `BoardToggle` ("Tablero", `aria-expanded`) and an empty `Board` (`region` "Tablero de contenido", 8 empty columns, "Por estado/Por red" radios, "Nueva tarea") in `apps/web/src/ui/board/BoardToggle.tsx` and `apps/web/src/ui/board/Board.tsx`, with tests in `apps/web/test/ui/board/Board.test.tsx`, both mounted in `apps/web/src/App.tsx` (so T046 can open the board); layout does not cover the team panel, agent panel, "Recentrar", debug toggle, notice or "Brand kit" (ui-contract "Botón y tablero"; FR-028)
