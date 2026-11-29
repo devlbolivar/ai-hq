@@ -63,9 +63,8 @@ function fakeServer(initial: unknown) {
       posts.push(await request.text());
       current = storedState(COMPLETE_KIT);
       return HttpResponse.json({
-        imported: ['brandKit', 'contentTasks'],
+        imported: ['brandKit'],
         brandKit: current as Record<string, unknown>,
-        contentTasks: [],
       });
     }),
   );
@@ -236,7 +235,12 @@ describe('Importar JSON (US5-3–US5-6, FR-028, FR-029)', () => {
 });
 
 describe('export/import v2 (004, FR-040, ui-contract "Import/export")', () => {
-  const task = makeTask('brief', { id: 't1', title: 'Importada' });
+  // Stored tasks carry server UUIDs (data-model ContentTask.id).
+  const task = makeTask('brief', {
+    id: '1b4e28ba-2fa1-4d3b-a3f5-ef19b5a7633b',
+    title: 'Importada',
+  });
+  const other = { ...task, id: '6fa459ea-ee8a-4ca4-894e-db77e160355e' };
   const v2 = (sections: Record<string, unknown>) =>
     JSON.stringify({ format: 'ai-hq-export', version: 2, exportedAt: EXPORT.exportedAt, sections });
 
@@ -258,7 +262,7 @@ describe('export/import v2 (004, FR-040, ui-contract "Import/export")', () => {
   it.each([
     [{ contentTasks: [{ task }] }, '¿Sustituir todas las tareas (1)?'],
     [
-      { brandKit: COMPLETE_KIT, contentTasks: [{ task }, { task: { ...task, id: 't2' } }] },
+      { brandKit: COMPLETE_KIT, contentTasks: [{ task }, { task: other }] },
       '¿Sustituir el brand kit y todas las tareas (2)?',
     ],
     [{ brandKit: COMPLETE_KIT }, '¿Sustituir el brand kit actual?'],
@@ -283,7 +287,7 @@ describe('export/import v2 (004, FR-040, ui-contract "Import/export")', () => {
     expect(await screen.findByText('Tareas importadas')).toBeTruthy();
     await waitFor(() =>
       expect(client.getQueryData<TaskEnvelope[]>(TASKS_QUERY_KEY)?.map((e) => e.task.id)).toEqual([
-        't1',
+        task.id,
       ]),
     );
   });
