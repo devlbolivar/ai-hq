@@ -1,6 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
-import { TASKS_QUERY_KEY, useTaskCommand, type TaskEnvelope } from '../api/contentTasks';
+import {
+  TASKS_QUERY_KEY,
+  useContentTasks,
+  useTaskCommand,
+  type TaskEnvelope,
+} from '../api/contentTasks';
 import type { OfficeStore, TaskPhase } from './store';
 import { directTasks } from './taskDirector';
 
@@ -14,6 +19,8 @@ export const PRODUCE_RETRY_MS = 2000;
  */
 export function useTaskDirector(store: OfficeStore): void {
   const client = useQueryClient();
+  // Keeps the task query active with the board closed: the office works without it (US2-8).
+  useContentTasks();
   const produce = useTaskCommand('produce');
   const produceRef = useRef(produce.mutateAsync);
   produceRef.current = produce.mutateAsync;
