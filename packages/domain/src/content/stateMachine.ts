@@ -1,6 +1,6 @@
 import { marketingTeam } from '../agents/seed';
 import { TASK_LIMITS, TASK_MAX_BYTES, VERSION_RESERVE_BYTES } from './catalog';
-import { validateDraftNotes, validateDraftOutput } from './draft';
+import { validateDraftNotes, validatePlatformDraft } from './draft';
 import { checkDraft } from './rules';
 import {
   findMarketingAgent,
@@ -197,7 +197,7 @@ export function applyCommand(
       const draft = command.draft;
       if (
         !draft ||
-        validateDraftOutput(task.format, draft.content).length ||
+        validatePlatformDraft(task.platform, task.format, draft.content).length ||
         validateDraftNotes(draft.notes).length
       ) {
         return fail('invalid_draft');

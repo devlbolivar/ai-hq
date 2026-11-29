@@ -1,4 +1,4 @@
-import type { ContentFormat, IssuePath } from '../brand/types';
+import type { ContentFormat, IssuePath, NetworkId } from '../brand/types';
 import {
   DEFAULT_ASPECT_RATIO,
   DRAFT_KIND,
@@ -39,8 +39,16 @@ export function validateDraftOutput(format: ContentFormat, draft: unknown): Draf
     }
     const length = countGraphemes(value);
     total += length;
-    if (required && !value.trim())
+    const trimmed = value.trim();
+    if (required && !trimmed) {
       issues.push({ path, code: 'required', message: 'Completa este campo.' });
+    } else if (value !== trimmed) {
+      issues.push({
+        path,
+        code: 'not_normalized',
+        message: 'Recorta los espacios al inicio y al final.',
+      });
+    }
     if (length > max)
       issues.push({ path, code: 'too_long', message: `El máximo es de ${max} caracteres.` });
   }
@@ -122,7 +130,8 @@ export function validateDraftOutput(format: ContentFormat, draft: unknown): Draf
     });
   }
   checkList('hashtags', 0, limits.hashtags, (item, path) => {
-    if (typeof item !== 'string' || !hashtag.test(item) || [...item].length > limits.hashtag + 1) {
+    const length = typeof item === 'string' && hashtag.test(item) ? countGraphemes(item) : 0;
+    if (length === 0 || length > limits.hashtag + 1) {
       issues.push({
         path,
         code: 'invalid_hashtag',
@@ -130,7 +139,7 @@ export function validateDraftOutput(format: ContentFormat, draft: unknown): Draf
       });
       return;
     }
-    total += countGraphemes(item);
+    total += length;
   });
   if (total > limits.total) {
     issues.push({
@@ -149,6 +158,29 @@ export function validateDraftOutput(format: ContentFormat, draft: unknown): Draf
   return issues;
 }
 
+export function validatePlatformDraft(
+  platform: NetworkId,
+  format: ContentFormat,
+  draft: unknown,
+): DraftIssue[] {
+  const issues = validateDraftOutput(format, draft);
+  if (
+    platform !== 'youtube' &&
+    DRAFT_KIND[format] === 'video' &&
+    isRecord(draft) &&
+    draft.kind === 'video' &&
+    typeof draft.title === 'string' &&
+    draft.title !== ''
+  ) {
+    issues.push({
+      path: ['title'],
+      code: 'invalid_title',
+      message: 'Solo los videos de YouTube llevan título.',
+    });
+  }
+  return issues;
+}
+
 export function validateDraftNotes(notes: unknown): DraftIssue[] {
   if (!Array.isArray(notes))
     return [{ path: ['notes'], code: 'invalid_type', message: 'Las notas deben ser una lista.' }];
@@ -161,7 +193,12 @@ export function validateDraftNotes(notes: unknown): DraftIssue[] {
     });
   }
   for (const [index, note] of notes.entries()) {
-    if (typeof note !== 'string' || !note.trim() || countGraphemes(note) > limits.note) {
+    if (
+      typeof note !== 'string' ||
+      !note ||
+      note !== note.trim() ||
+      countGraphemes(note) > limits.note
+    ) {
       issues.push({
         path: ['notes', index],
         code: 'invalid_note',
@@ -205,13 +242,21 @@ function draftNotes({ agent, feedback, handoff, previous }: DraftRequest): strin
   const notes = [`[Borrador simulado de ${truncateGraphemes(agent.name, 120, 200)}]`];
   if (handoff) {
     const name = truncateGraphemes(handoff.fromAgentName, 120, 200);
-    const line = openingLine(previous);
-    notes.push(`Parte de la versión ${handoff.fromVersion} de ${name}:${line ? ' ' + line : ''}`);
+    notes.push(`Parte de la versión ${handoff.fromVersion} de ${name}:`);
     if (handoff.note) notes.push('Nota: ' + handoff.note);
   }
   if (feedback.length > 0) {
     notes.push('Cambios aplicados: ' + feedback[feedback.length - 1]);
     if (feedback.length > 1) notes.push('Cambios anteriores mantenidos: ' + (feedback.length - 1));
+  }
+  if (handoff) {
+    let line = openingLine(previous);
+    const remaining = limits.notesBytes - jsonByteSize(notes) - 1;
+    if (jsonByteSize(line) - 2 > remaining) {
+      // Keep the user's feedback and note literal. Each escaped UTF-16 unit takes at most six bytes.
+      line = remaining >= 6 ? truncateGraphemes(line, Infinity, Math.floor(remaining / 6)) : '';
+    }
+    if (line) notes[1] += ' ' + line;
   }
   return notes;
 }

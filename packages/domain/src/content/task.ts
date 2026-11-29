@@ -2,7 +2,7 @@ import { marketingTeam } from '../agents/seed';
 import { BRAND_LIMITS, NETWORK_FORMATS } from '../brand/catalog';
 import type { IssuePath, NetworkId } from '../brand/types';
 import { PRIORITIES, TASK_LIMITS as limits, TASK_STATUSES } from './catalog';
-import { isRecord, validateDraftNotes, validateDraftOutput } from './draft';
+import { isRecord, validateDraftNotes, validatePlatformDraft } from './draft';
 import { taskByteSize } from './text';
 import type {
   ContentTask,
@@ -53,8 +53,10 @@ const ipv4 = /^(?:\d{1,3}\.){3}\d{1,3}$/u;
 const hostLabel = /^[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?$/u;
 
 function isIpv6(address: string): boolean {
-  const normalized = address.replace(/(?:\d{1,3}\.){3}\d{1,3}$/u, (tail) =>
-    tail.split('.').every((part) => Number(part) <= 255) ? '0:0' : tail,
+  const normalized = address.replace(
+    /(^|:)((?:\d{1,3}\.){3}\d{1,3})$/u,
+    (match, prefix: string, tail: string) =>
+      tail.split('.').every((part) => Number(part) <= 255) ? prefix + '0:0' : match,
   );
   const sides = normalized.split('::');
   if (sides.length > 2) return false;
@@ -375,7 +377,11 @@ export function validateStoredTask(value: unknown): TaskIssue[] {
       invalid(['outputs', i], 'Los metadatos de la versión no son válidos.');
     }
     if (isNetwork(task.platform) && NETWORK_FORMATS[task.platform].includes(task.format)) {
-      for (const { path, ...issue } of validateDraftOutput(task.format, output.content)) {
+      for (const { path, ...issue } of validatePlatformDraft(
+        task.platform,
+        task.format,
+        output.content,
+      )) {
         issues.push({ ...issue, path: ['outputs', i, 'content', ...path] });
       }
     }
