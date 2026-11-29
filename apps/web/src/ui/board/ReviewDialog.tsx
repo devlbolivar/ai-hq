@@ -7,6 +7,7 @@ import type { OfficeStore, TaskAction } from '../../state/store';
 import { BUTTON, INPUT, PRIMARY_BUTTON } from '../brandKit/styles';
 import { DraftView } from './DraftView';
 import { FeedbackDialog } from './FeedbackDialog';
+import { HandoffDialog } from './HandoffDialog';
 import { PhonePreview } from './PhonePreview';
 import { TaskDialog } from './TaskDialog';
 import { failureMessage } from './useAssignTask';
@@ -15,7 +16,7 @@ const DATE_TIME = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle
 const networkName = (id: ContentTask['platform']) => NETWORKS.find((n) => n.id === id)?.name ?? id;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-type Modal = 'approve' | 'changes' | 'reject' | null;
+type Modal = 'approve' | 'changes' | 'reject' | 'handoff' | null;
 
 /**
  * The draft of a task with versions (review and later): phone preview of the chosen version, its
@@ -177,6 +178,14 @@ export function ReviewPanel({
           <button
             type="button"
             className={BUTTON}
+            disabled={!onLatest || pending || roundBlocked !== null}
+            onClick={() => setModal('handoff')}
+          >
+            Pasar a…
+          </button>
+          <button
+            type="button"
+            className={BUTTON}
             disabled={!onLatest || pending}
             onClick={() => setModal('reject')}
           >
@@ -208,6 +217,9 @@ export function ReviewPanel({
             void requestChanges.mutateAsync({ ...base, body: { feedback } }).then(settle)
           }
         />
+      ) : null}
+      {modal === 'handoff' ? (
+        <HandoffDialog store={store} envelope={envelope} onClose={() => setModal(null)} />
       ) : null}
       {modal === 'reject' ? (
         <RejectConfirm
