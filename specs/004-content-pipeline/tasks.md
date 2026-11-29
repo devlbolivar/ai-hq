@@ -139,8 +139,9 @@ recargar y sigue igual (US1).
 - [x] T049 [US1] RED: board tests in `apps/web/test/ui/board/Board.test.tsx` (MSW) — cards from `useContentTasks` in their status column; "Por red" shows 5 columns with the status on each card (US1-6); "Nueva tarea" and `N` open the form; clicking a card opens the detail; empty state on first run (US1-1); a failed save keeps the card and shows "No se pudo guardar" + "Reintentar" (spec edge case)
 - [x] T050 [US1] GREEN: wire `Board.tsx` to the query and mount the task dialogs in `apps/web/src/App.tsx` (`BoardToggle` and `Board` are already mounted by T022)
 - [x] T051 [US1] RED→GREEN: detail dialog in `apps/web/src/ui/board/TaskDetail.tsx` with tests in `apps/web/test/ui/board/TaskDetail.test.tsx` — edit in idea/brief (completing brief + pillar moves to "Brief", US1-8), only priority/due date/tags after "Brief" (FR-005), old pillar shown as "(ya no está en el brand kit)" (spec edge case), "Borrar tarea" with confirmation, disabled in drafting (FR-006), history list
-- [ ] T052 [US1] E2E in `apps/web/e2e/content.spec.ts`: `B` opens the board; create "Reel de lanzamiento" (Instagram, Reel, brief, pillar) → "Brief"; title-only task → "Idea"; network view; reload → same tasks; restart is covered by the server tests (US1)
-- [ ] T053 [US1] Run the `chromium` and `brand-kit` projects with the board button visible and fix any overlap with their click/drag points (FR-028)
+- [x] T052 [US1] E2E in `apps/web/e2e/content.spec.ts`: `B` opens the board; create "Reel de lanzamiento" (Instagram, Reel, brief, pillar) → "Brief"; title-only task → "Idea"; network view; reload → same tasks; restart is covered by the server tests (US1)
+- [x] T053 [US1] Run the `chromium` and `brand-kit` projects with the board button visible and fix any overlap with their click/drag points (FR-028)
+> Done (Claude, 2026-11-29): the button inside the brand kit column made it cover the agent panel at 1024 × 600 (003 FR-032 e2e); moved next to "Recentrar" (`ccb2ae8`) and added to that e2e's overlap list; `chromium` + `brand-kit` + `content` green (81 tests).
 
 **Checkpoint**: US1 funciona y persiste por sí sola.
 
