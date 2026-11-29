@@ -41,8 +41,11 @@ const NEW_TASK = {
   tags: [],
 };
 
-async function loaded(client: ReturnType<typeof createQueryClient>, Wrapper: () => ReactNode) {
-  const { result } = renderHook(useContentTasks, { wrapper: Wrapper as never });
+async function loaded(
+  client: ReturnType<typeof createQueryClient>,
+  Wrapper: (props: { children: ReactNode }) => ReactNode,
+) {
+  const { result } = renderHook(useContentTasks, { wrapper: Wrapper });
   await waitFor(() => expect(result.current.isSuccess).toBe(true));
   return { result, client };
 }

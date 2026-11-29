@@ -16,8 +16,13 @@ import {
   type TaskCommand,
   type TaskInput,
 } from '@ai-hq/domain';
-import type { TaskEnvelope } from '@ai-hq/shared';
 import { server } from './server';
+
+/** A stored row: the domain task (readonly) and its revision, as it travels on the wire. */
+interface Row {
+  readonly task: ContentTask;
+  readonly revision: number;
+}
 
 export interface FakeTaskServerOptions {
   /** Generation check of every gated command (default: allowed). */
@@ -35,9 +40,7 @@ export function fakeTaskServer(
   initial: readonly ContentTask[] = [],
   options: FakeTaskServerOptions = {},
 ) {
-  const rows = new Map<string, TaskEnvelope>(
-    initial.map((task) => [task.id, { task, revision: 1 }]),
-  );
+  const rows = new Map<string, Row>(initial.map((task) => [task.id, { task, revision: 1 }]));
   const state = {
     gate: options.gate ?? ({ allowed: true } as GateResult),
     pillars: options.pillars ?? ['Producto', 'Comunidad'],
@@ -52,8 +55,8 @@ export function fakeTaskServer(
 
   const list = () => [...rows.values()];
   const tasks = () => list().map((row) => row.task);
-  const save = (task: ContentTask, revision: number) => {
-    const row = { task, revision };
+  const save = (task: ContentTask, revision: number): Row => {
+    const row: Row = { task, revision };
     rows.set(task.id, row);
     return row;
   };
