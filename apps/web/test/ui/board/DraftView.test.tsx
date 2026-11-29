@@ -80,7 +80,7 @@ describe('DraftView (data-model.md DraftOutput)', () => {
       cta: 'Suscríbete',
       durationSec: 90,
       aspectRatio: '16:9',
-      caption: 'Descripción',
+      caption: 'Texto de la descripción',
       hashtags: ['#yt'],
     };
     render(<DraftView platform="youtube" draft={draft} />);
@@ -95,6 +95,7 @@ describe('DraftView (data-model.md DraftOutput)', () => {
     expect(screen.getByText('Suscríbete')).toBeTruthy();
     expect(screen.getByText('Duración 90 s · Ratio 16:9')).toBeTruthy();
     expect(screen.getByText('Descripción')).toBeTruthy();
+    expect(screen.getByText('Texto de la descripción')).toBeTruthy();
     expect(screen.getByText('#yt')).toBeTruthy();
   });
 
