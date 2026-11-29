@@ -232,7 +232,7 @@ la versión anterior" (US6).
 ## Phase 10: Polish & Cross-Cutting Concerns
 
 - [ ] T076 [P] (Codex) Coverage and refactor pass of Block A after integration fixes: `packages/domain/src/content/**` ≥ 95 % and a `refactor:` pass with tests green (no API change)
-- [ ] T077 [P] (Codex) Coverage and refactor pass of Block B: `packages/shared/src/**` and `apps/server/src/**` ≥ 80 % and a `refactor:` pass with tests green (no API change)
+- [x] T077 [P] (Codex) Coverage and refactor pass of Block B: `packages/shared/src/**` and `apps/server/src/**` ≥ 80 % and a `refactor:` pass with tests green (no API change)
 - [ ] T078 Perf: `apps/web/e2e/perf.spec.ts` imports 200 tasks (v2 file built in `apps/web/e2e/support/contentTasks.ts`) and opens the board before measuring (SC-007 smoke: every 1 s sample ≥ 50 fps for 10 s; the 30 s / 60 fps check is manual in T081); run it isolated (`--project=perf --no-deps`)
 - [ ] T079 (Codex) Final read-only review of `git diff main...HEAD` against spec, contracts and constitution; verify and apply only confirmed findings (TDD for code fixes; any spec.md change stops for user approval)
 - [ ] T080 Quality gate: `pnpm lint && pnpm typecheck && pnpm test && pnpm test:coverage && pnpm e2e --workers=3` and isolated perf (long runs under `caffeinate -dims`, Vitest never alongside e2e); record the results

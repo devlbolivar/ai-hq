@@ -47,8 +47,7 @@ const taskListPath = ['sections', 'contentTasks'];
 const knownAgents = new Set(marketingTeam.map(({ id }) => id));
 
 function parseTasks(input: unknown, issues: Issue[]) {
-  const entries = z.array(z.unknown()).safeParse(input);
-  if (!entries.success) {
+  if (!Array.isArray(input)) {
     issues.push({
       path: taskListPath,
       code: 'invalid_shape',
@@ -56,7 +55,7 @@ function parseTasks(input: unknown, issues: Issue[]) {
     });
     return [];
   }
-  if (entries.data.length > TASK_LIMITS.tasks) {
+  if (input.length > TASK_LIMITS.tasks) {
     issues.push({
       path: taskListPath,
       code: 'too_many',
@@ -67,7 +66,7 @@ function parseTasks(input: unknown, issues: Issue[]) {
   const ids = new Set<string>();
   const busy = new Set<string>();
   const tasks: z.infer<typeof taskEntrySchema>[] = [];
-  for (const [i, entry] of entries.data.entries()) {
+  for (const [i, entry] of input.entries()) {
     const path = [...taskListPath, i];
     if (!isObject(entry)) {
       issues.push({ path, code: 'invalid_shape', message: 'La entrada debe ser un objeto.' });

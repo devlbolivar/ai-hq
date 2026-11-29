@@ -101,3 +101,33 @@ it.each([
     close();
   }
 });
+
+it('reports metadata mismatches on both direct reads and board lists', async ({
+  onTestFinished,
+}) => {
+  const { db, close } = openDatabase(':memory:');
+  onTestFinished(close);
+  const repo = createContentTaskRepository(db);
+  const task = taskFixture();
+  const id = taskId(2);
+  const later = '2026-11-30T00:00:00.000Z';
+  await repo.insert(task);
+  await db.insert(contentTasksTable).values({
+    id,
+    data: JSON.stringify(task),
+    revision: 1,
+    createdAt: later,
+    updatedAt: later,
+  });
+  const issues = ['id', 'createdAt', 'updatedAt'].map((field) => ({
+    code: 'invalid_task',
+    path: [field],
+    message: 'El documento no coincide con la fila guardada.',
+  }));
+
+  expect(await repo.get(id)).toEqual({ state: 'invalid', issues });
+  expect(await repo.list()).toEqual({
+    state: 'invalid',
+    issues: issues.map((issue) => ({ ...issue, path: ['tasks', 1, ...issue.path] })),
+  });
+});
