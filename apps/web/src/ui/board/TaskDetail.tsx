@@ -14,6 +14,7 @@ import { officeStore, type OfficeStore } from '../../state/store';
 import { ConfirmDialog } from '../brandKit/ConfirmDialog';
 import { BUTTON } from '../brandKit/styles';
 import { AssignDialog } from './AssignDialog';
+import { BlockedNotice } from './BlockedNotice';
 import { TaskDialog } from './TaskDialog';
 import { TaskForm } from './TaskForm';
 import { formatCivilDate, formatSchedule } from './time';
@@ -157,6 +158,8 @@ function Detail({
       {task.brief ? (
         <p className="mt-3 text-sm whitespace-pre-wrap text-slate-200">{task.brief}</p>
       ) : null}
+
+      <BlockedNotice store={store} envelope={envelope} />
 
       <h3 className="mt-4 text-sm font-semibold">Historial</h3>
       <ol aria-label="Historial" className="mt-1 space-y-0.5 text-xs text-slate-300">
