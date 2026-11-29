@@ -2,7 +2,8 @@
 
 ## Requisitos
 
-- Node ≥ 22.16 (el equipo usa Node 26), pnpm del `packageManager`.
+- Node `^22.22.2 || ^24.15.0 || >=26` (`engines` del `package.json`; el equipo usa Node 26), pnpm del
+  `packageManager`.
 - `pnpm install` (sin dependencias nuevas en esta feature).
 
 ## Desarrollo

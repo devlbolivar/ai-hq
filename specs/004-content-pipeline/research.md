@@ -5,7 +5,7 @@ Decisiones técnicas de la Fase 0. Cada una: decisión, razón y alternativas de
 decisiones fijan el "cómo". Se heredan sin cambios las de la 003 (R1 reglas en el dominio y forma en
 Zod, R2 validar el cuerpo tal como llega y luego normalizar, escrituras solo JSON con 415, TanStack
 Query con `cancelQueries` + `setQueryData`, Playwright con proyectos encadenados y servidor en 8788
-con base temporal, Node ≥ 22.16).
+con base temporal, Node `^22.22.2 || ^24.15.0 || >=26` según `engines` del `package.json`).
 
 ## R1. Dónde vive cada regla
 
@@ -44,8 +44,13 @@ con base temporal, Node ≥ 22.16).
 - **Decision**: `openDatabase` expone además `transaction(fn)` sobre la conexión `node:sqlite`
   (`BEGIN IMMEDIATE` … `COMMIT`/`ROLLBACK`); el import valida el archivo entero antes de abrirla y,
   dentro, sustituye solo las secciones presentes (`brand_kit` UPSERT, `content_tasks` DELETE +
-  INSERT). Los repositorios aceptan el `db` de la transacción. Como `node:sqlite` es síncrono y el
-  adaptador `sqlite-proxy` ejecuta en la misma conexión, no hay escrituras intercaladas.
+  INSERT). Los repositorios aceptan el `db` de la transacción. Aunque `node:sqlite` es síncrono, los
+  repositorios usan promesas sobre la misma conexión, así que otra petición podría escribir entre dos
+  `await` de la transacción: por eso todas las escrituras del servidor (CRUD y comandos de tareas,
+  `PUT /api/brand-kit` e import) pasan por una cola en proceso (`createWriteQueue()`, cadena de
+  promesas) que las ejecuta de una en una; la misma cola hace atómicas las guardas entre tareas
+  (agente libre, máximo de 200). `transaction(fn)` espera a `fn` antes de `COMMIT` y hace `ROLLBACK`
+  si `fn` rechaza.
 - **Rationale**: FR-040 exige sustitución atómica de una o dos secciones; un fallo a mitad no puede
   dejar el kit nuevo con las tareas viejas.
 - **Alternatives considered**: `db.batch` de Drizzle (el proxy no ofrece transacciones interactivas
@@ -58,8 +63,9 @@ con base temporal, Node ≥ 22.16).
   `version: 2`; cualquier otra → `unknown_version`. Exportar escribe siempre v2 con las dos secciones.
   `IMPORT_MAX_BYTES = 33_554_432` (32 MiB, enmienda de FR-040a). La respuesta de import pasa a `imported: ('brandKit' |
   'contentTasks')[]` (en el orden del archivo) con el estado de cada sección importada. La validación
-  de `contentTasks` comprueba además: ids únicos, agentes asignados del catálogo de la 002, tareas en
-  "Redactando" se importan bloqueadas (FR-041) y como máximo 200 tareas.
+  de `contentTasks` comprueba además: ids únicos, agentes del catálogo de la 002 (`marketingTeam`), como
+  máximo una tarea en "Redactando" por agente y como máximo 200 tareas; el servidor, con su reloj,
+  importa bloqueadas las tareas en "Redactando" (FR-041) y sube la revisión de los ids que ya existían.
 - **Rationale**: clarificación Q3; un archivo con tareas no es un v1 válido para la app de la 003.
 - **Alternatives considered**: v1 con sección opcional (descartado por el usuario).
 
@@ -113,7 +119,10 @@ con base temporal, Node ≥ 22.16).
 
 - **Decision**: longitud = número de grafemas (`Intl.Segmenter(undefined, { granularity: 'grapheme' })`,
   presente en Node ≥ 16 y en los navegadores objetivo) de cada campo tal como se copiará (espacios y
-  saltos incluidos); cada post de un hilo se mide por separado. Hashtags: sobre una copia NFC sin los
+  saltos incluidos): el campo que lleva los hashtags (texto, caption o descripción, último post del
+  hilo) se mide con la lista `hashtags` añadida tras una línea en blanco, y la copia usa exactamente esa
+  misma composición (`publishedFields`); cada post de un hilo se mide por separado y la copia no le
+  añade numeración. Hashtags: sobre una copia NFC sin los
   tramos que son URL (`https?://\S+`), `/(?<![#\p{L}\p{M}\p{Nd}_])#[\p{L}\p{Nd}_][\p{L}\p{M}\p{Nd}_]*/gu`;
   se cuenta **cada aparición** (también repetidas: ocupan sitio en la publicación) en los campos
   publicados más la lista `hashtags`; en YouTube se suman título y descripción. No se aplica el conteo

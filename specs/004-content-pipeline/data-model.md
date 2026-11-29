@@ -2,7 +2,7 @@
 
 Tipos del dominio (`packages/domain/src/content/types.ts`). Reutiliza de la 003 `NetworkId`,
 `ContentFormat`, `NETWORK_FORMATS`, `FORMAT_LABELS` y de la 002 los ids de agente del catálogo
-(`SEED_AGENTS`). Todos los textos se guardan recortados; longitudes en **grafemas** (research R8) para
+(`marketingTeam` de `packages/domain/src/agents/seed.ts`). Todos los textos se guardan recortados; longitudes en **grafemas** (research R8) para
 el contenido de los borradores y en unidades UTF-16 (`String.length`, como la 003) para los campos de
 la tarea.
 
@@ -73,6 +73,13 @@ interface Transition {
 - `schedule !== null` ⇔ `status === 'scheduled'`; `published !== null` ⇔ `status === 'published'`.
 - `feedback[].version` y `handoffs[].fromVersion` ≤ `outputs.length`; `history` no vacío, con
   `history.at(-1).to === status`.
+- `history` es una secuencia legal: la primera entrada tiene `from: null` y `to ∈ {idea, brief}`, cada
+  `from` es el `to` anterior y cada par está en la tabla de FR-007 (o idea ↔ brief por edición).
+- `outputs[i].version === i + 1`; `basedOn` null o < `version`; `violations` con forma válida (no se
+  recalculan: son el resultado de las reglas vigentes al producirla, que pueden cambiar en versiones
+  posteriores).
+- Entre tareas (lo comprueban el servicio y el import, no `validateStoredTask`): como máximo una tarea
+  en `drafting` por agente (FR-012).
 - En `rejected`, `outputs` puede estar vacío solo si nunca llegó a revisión (no ocurre: solo se rechaza
   desde `review`).
 
@@ -85,12 +92,15 @@ interface DraftVersion {
   readonly source: 'simulated';           // la 005 añadirá 'llm'
   readonly basedOn: number | null;        // versión de partida (reescritura o handoff)
   readonly content: DraftOutput;
+  readonly notes: readonly string[];      // notas visibles del borrador simulado (no se publican ni se
+                                          // validan con las reglas de red); [] en la 005
   readonly violations: readonly Violation[];   // resultado de checkDraft al producirla
   readonly createdAt: string;
 }
 
 type DraftOutput =
-  | { readonly kind: 'text'; readonly text: string; readonly hashtags: readonly string[] }
+  | { readonly kind: 'text'; readonly text: string; readonly hashtags: readonly string[];
+      readonly aspectRatio: AspectRatio | null }   // ratio del medio (Instagram Post); null = sin medio
   | { readonly kind: 'thread'; readonly posts: readonly string[]; readonly hashtags: readonly string[] }
   | { readonly kind: 'video'; readonly title: string; readonly hook: string;
       readonly beats: readonly string[]; readonly cta: string; readonly durationSec: number;
@@ -106,6 +116,15 @@ de comunidad); `thread` → `thread`; `reel`, `short`, `video`, `story` → `vid
 `carousel`. En `video`, `title` solo se usa en YouTube (`''` en el resto); en `text`, YouTube no tiene
 título.
 
+**Notas del borrador simulado** (`notes`, FR-015): `buildProvisionalDraft` devuelve `{ content, notes }`.
+`notes` lleva, en este orden, `"[Borrador simulado de <agente>]"`, `"Parte de la versión <n> de
+<agente>: <primera línea>"` si la ronda viene de un handoff (y `"Nota: <nota>"` si no está vacía), y
+`"Cambios aplicados: <feedback>"` con el feedback **de la versión revisada** literal, seguido de
+`"Cambios anteriores mantenidos: <k>"` si hubo k > 0 rondas de feedback antes. Así cada feedback
+queda visible como cambio aplicado en la versión que lo atiende (el historial muestra todos) y el
+tamaño de cada versión está acotado. Las notas se muestran en la revisión y en la vista previa, pero
+no se copian, no se exportan ni cuentan para las reglas de red.
+
 ### Validez estructural (`validateDraftOutput`, errores → el borrador no se guarda)
 
 | Campo | Límite estructural (grafemas) |
@@ -115,13 +134,18 @@ título.
 | `title` | 0–200 |
 | `hook`, `cta` | 1–300 |
 | cada `beat` | 1–500; 1–20 beats |
-| cada slide | `title` 0–120, `body` 0–600; 1–40 slides |
+| cada slide | `title` 0–120, `body` 0–600; 1–400 slides (por encima del máximo de LinkedIn, 300) |
 | `hashtags` | 0–80, cada uno `#` + 1–100 caracteres de palabra |
-| `durationSec` | entero 1–3600 |
-| total del contenido | ≤ 12 000 grafemas |
+| `durationSec` | entero 1–86 400 (por encima de todo máximo de red, para que un incumplimiento llegue a revisión, FR-021) |
+| total del contenido | ≤ 12 000 grafemas y ≤ `DRAFT_MAX_BYTES` = 49 152 bytes del JSON compacto UTF-8 |
+| `notes` | 0–6 notas de 1–1200 grafemas; ≤ 12 288 bytes en total |
 
 Son límites de **forma** (acotan el tamaño y protegen la interfaz); los límites de **red** son
-`Violation`s que no impiden guardar (FR-021).
+`Violation`s que no impiden guardar (FR-021). El texto que miden las reglas de red es el de cada campo
+**tal como se publica** (research R8): el campo que lleva los hashtags (`text`, `caption`, la
+descripción de YouTube o el último post del hilo) se mide con la lista `hashtags` añadida tras una
+línea en blanco, igual que la copia (`publishedFields` en `text.ts`, compartida por `checkDraft` y los
+formateadores).
 
 ## Reglas por plataforma
 
@@ -174,7 +198,12 @@ oficial confirmado). Los rangos oficiales de ratio se traducen al conjunto discr
 | X · Hilo | ≤ 280 por post | — | — | 2–25 posts (25 es tope de producto; X no publica un máximo) | — | [hilos](https://help.x.com/en/using-x/create-a-thread) |
 | X · Video | ≤ 280 | — | ≤ 140 s | — | ⚠ todos — rango 1:2,39–2,39:1 (16:9, 1:1) | [video](https://help.x.com/en/using-x/x-videos) |
 
-Notas: X cuenta con pesos (URL = 23, emojis y CJK = 2) y la v1 cuenta grafemas (FR-022 aprobado); la
+Notas: "todos" en la columna de ratios significa que los cuatro valores de `AspectRatio` caben en el
+rango oficial, así que no hay regla (`aspectRatios` ausente), igual que "—" en FR-019. Ratio por defecto
+del generador cuando la red no fija regla: `9:16` en reel, short y story; `16:9` en video; `1:1` en
+carrusel; `null` en `text` (Instagram Post usa el primero permitido, `4:5`). La regla de ratio solo se
+comprueba si el borrador tiene un ratio no nulo.
+X cuenta con pesos (URL = 23, emojis y CJK = 2) y la v1 cuenta grafemas (FR-022 aprobado); la
 diferencia se indica en la revisión de piezas de X. Los límites de Instagram son los de la app (la API
 de Meta sigue documentando 30 hashtags), porque la publicación es manual.
 
@@ -182,17 +211,19 @@ de Meta sigue documentando 30 hashtags), porque la publicación es manual.
 
 ```ts
 type TaskCommand =
-  | { type: 'assign'; agentId: string; gate: GateResult; busyAgentIds: readonly string[] }
-  | { type: 'produce'; draft: DraftOutput; gate: GateResult }
+  | { type: 'assign'; agentId: string; gate: GateResult; busy: BusyAgents }
+  | { type: 'produce'; gate: GateResult; draft: { content: DraftOutput; notes: readonly string[] } | null }
   | { type: 'retry'; gate: GateResult }
   | { type: 'approve'; confirmViolations: boolean }
-  | { type: 'request_changes'; feedback: string; gate: GateResult }
-  | { type: 'handoff'; toAgentId: string; note: string; gate: GateResult; busyAgentIds: readonly string[] }
+  | { type: 'request_changes'; feedback: string; gate: GateResult; busy: BusyAgents }
+  | { type: 'handoff'; toAgentId: string; note: string; gate: GateResult; busy: BusyAgents }
   | { type: 'reject'; reason: string }
   | { type: 'schedule'; date: string; time: string | null; today: string }
   | { type: 'unschedule' }
   | { type: 'publish'; url: string | null };
 
+// agentId → título de su tarea en drafting (para "<Agente> está ocupado con «<tarea>»", US2-6)
+type BusyAgents = Readonly<Record<string, string>>;
 type GateResult = { allowed: true } | { allowed: false; reason: Blocked['reason']; missing: readonly string[] };
 
 function applyCommand(task: ContentTask, command: TaskCommand, ctx: { now: string; newId: () => string })
@@ -217,7 +248,19 @@ tarea serializada (medido por el dominio con `TextEncoder`, estándar), además 
 | `IMPORT_MAX_BYTES` | 33 554 432 bytes (32 MiB) ≥ 30 970 000 ✓ |
 
 Un comando que dejaría la tarea por encima de `TASK_MAX_BYTES` se rechaza con `task_too_large`
-("La tarea ha alcanzado su tamaño máximo: apruébala o recházala"), como el límite de versiones.
+("La tarea ha alcanzado su tamaño máximo: apruébala o recházala"), como el límite de versiones. Para que
+ninguna tarea se quede atascada (FR-026):
+
+| Regla | Valor |
+|---|---|
+| `VERSION_RESERVE_BYTES` | 81 920 bytes (80 KiB) ≥ una `DraftVersion` máxima (contenido ≤ 49 152 + notas ≤ 12 288 + incumplimientos y metadatos ≤ 12 288) + bloqueo (≤ 2 048) + transición a revisión + acciones finales (rechazo con motivo de 1000 caracteres, programar, publicar con link de 2048) |
+| Entrar en `drafting` (`assign`, `request_changes`, `handoff`) | solo si `taskByteSize(resultado) + VERSION_RESERVE_BYTES ≤ TASK_MAX_BYTES`; si no, `task_too_large` (la UI deshabilita "Pedir cambios" y "Pasar a…" con `canStartRound(task)`) |
+| Cualquier otro comando y `editTask` | `taskByteSize(resultado) ≤ TASK_MAX_BYTES` |
+
+Con la reserva, `produce` y las decisiones finales (aprobar, rechazar, programar, publicar) de una ronda
+siempre caben; solo bucles extremos de programar/desprogramar (miles) podrían agotar el margen, y
+entonces esos comandos se rechazan con `task_too_large` sin dejar la tarea por encima del máximo. Una
+tarea importada en `drafting` recibe el bloqueo de FR-041 dentro de esa misma reserva.
 
 ## Persistencia
 
