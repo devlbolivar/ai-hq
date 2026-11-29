@@ -8,11 +8,20 @@ import {
 } from '../../api/contentTasks';
 import type { OfficeStore } from '../../state/store';
 
+/** The 003 reason of a generation block, as US2-7 names it. */
+const BLOCK_REASONS: Readonly<Record<string, string>> = {
+  brand_incomplete: 'Brand kit incompleto',
+  network_unavailable: 'Red no disponible',
+  brand_kit_missing: 'No hay brand kit',
+  brand_kit_invalid: 'El brand kit guardado no es válido',
+};
+
 /** Text of a failed task action for the board notice (reason and, when blocked, what is missing). */
 export function failureMessage(failure: TaskFailure): string {
   if (failure.kind === 'invalid') return failure.issues.map((i) => i.message).join(' ');
-  if (failure.kind === 'blocked' && failure.missing.length > 0) {
-    return `${failure.message}: ${failure.missing.join(', ')}`;
+  if (failure.kind === 'blocked') {
+    const reason = BLOCK_REASONS[failure.reason] ?? failure.message;
+    return failure.missing.length > 0 ? `${reason}: ${failure.missing.join(', ')}` : reason;
   }
   return failure.message;
 }
