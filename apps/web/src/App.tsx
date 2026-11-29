@@ -1,6 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { AppProviders } from './AppProviders';
 import { OfficeCanvas } from './render/OfficeCanvas';
+import { officeStore } from './state/store';
+import { TaskDirector } from './state/useTaskDirector';
 import { BrandKitButton } from './ui/brandKit/BrandKitButton';
 import { BrandKitDialog } from './ui/brandKit/BrandKitDialog';
 import { GenerationNotice } from './ui/brandKit/GenerationNotice';
@@ -26,6 +28,7 @@ export function App({ queryClient }: { readonly queryClient?: QueryClient } = {}
       <main className="relative h-full overflow-hidden">
         <h1 className="sr-only">AI HQ — Marketing</h1>
         <OfficeCanvas />
+        <TaskDirector store={officeStore} />
         {/* Before the overlays so notices and status chips stay on top of the board (FR-028). */}
         <Board />
         <TeamPanel />

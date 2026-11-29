@@ -140,7 +140,7 @@ export interface OfficeState {
    * Sends an external order (debug buttons, test hook; FR-034). Returns its result, or null when
    * it was queued because the simulation is paused.
    */
-  sendOrder(agentId: string, order: Order): OrderResult | null;
+  sendOrder(agentId: string, order: Order, options?: { quiet?: boolean }): OrderResult | null;
   /** Open editor dialog; while open no office shortcut or gesture acts (FR-029). */
   readonly editor: { readonly agentId: string } | null;
   /**
@@ -396,14 +396,14 @@ export function createOfficeStore({
       }),
     queuedOrders: [],
     notice: null,
-    sendOrder: (agentId, order) => {
+    sendOrder: (agentId, order, { quiet = false } = {}) => {
       const state = get();
       if (state.paused) {
         set({ queuedOrders: [...state.queuedOrders, { agentId, order }] });
         return null;
       }
       const { sim, result } = applyOrder(state.sim, state.world, agentId, order);
-      set({ sim, notice: noticeFor(result) ?? state.notice });
+      set({ sim, notice: (quiet ? null : noticeFor(result)) ?? state.notice });
       return result;
     },
     editor: null,
