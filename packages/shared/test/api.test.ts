@@ -44,7 +44,7 @@ describe('HTTP contracts', () => {
     );
     const exported = {
       format: 'ai-hq-export',
-      version: 1,
+      version: 2,
       exportedAt: stored.updatedAt,
       sections: { brandKit: EMPTY_BRAND_KIT },
     };

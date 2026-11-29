@@ -30,8 +30,8 @@ describe('@ai-hq/shared exports (003 contracts/http-api.md)', () => {
   it('exports the export envelope constants', () => {
     expect(shared).toMatchObject({
       EXPORT_FORMAT: 'ai-hq-export',
-      EXPORT_VERSION: 1,
-      IMPORT_MAX_BYTES: 1_048_576,
+      EXPORT_VERSION: 2,
+      IMPORT_MAX_BYTES: 33_554_432,
     });
   });
 });

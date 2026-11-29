@@ -1,4 +1,4 @@
-import { BRAND_LIMITS, EMPTY_BRAND_KIT, LANGUAGES, NETWORKS, NETWORK_FORMATS } from '@ai-hq/domain';
+import { BRAND_LIMITS, EMPTY_BRAND_KIT, LANGUAGES, NETWORKS, NETWORK_FORMATS, createTask, taskByteSize, TASK_MAX_BYTES } from '@ai-hq/domain';
 import type { BrandKit } from '@ai-hq/domain';
 import { describe, expect, it } from 'vitest';
 import {
@@ -62,7 +62,7 @@ describe('export envelope', () => {
       JSON.stringify({ ...emptyExport, format: 'other', version: 2, extra: true }),
       'invalid_format',
     ],
-    [JSON.stringify({ ...emptyExport, version: 2, extra: true }), 'unknown_version'],
+    [JSON.stringify({ ...emptyExport, version: 3, extra: true }), 'unknown_version'],
   ])('stops at the first unrecognized layer', (text, code) => {
     expect(parseExportFile(text)).toEqual({
       ok: false,
@@ -156,8 +156,98 @@ describe('export envelope', () => {
       exportedAt: emptyExport.exportedAt,
       sections: { brandKit: maximumKit() },
     };
-    expect(IMPORT_MAX_BYTES).toBe(1_048_576);
+    expect(IMPORT_MAX_BYTES).toBe(33_554_432);
     expect(aiHqExportSchema.parse(payload)).toEqual(payload);
     expect(parseExportFile(JSON.stringify(payload))).toEqual({ ok: true, export: payload });
   });
 });
+
+const v2 = (sections: unknown) => ({ ...emptyExport, version: 2, sections });
+const now = emptyExport.exportedAt;
+const taskId = (n: number) => '00000000-0000-4000-8000-' + String(n).padStart(12, '0');
+const brief = createTask({
+  title: 'Tarea', brief: 'Brief', platform: 'x', format: 'post', pillar: 'Pilar',
+  priority: 'med', tags: [], dueDate: null,
+}, { id: taskId(1), now });
+const drafting = {
+  ...brief, status: 'drafting' as const, assigneeId: 'copywriter',
+  history: [...brief.history, { from: 'brief' as const, to: 'drafting' as const, at: now }],
+};
+const output = {
+  version: 1, agentId: 'copywriter', source: 'simulated' as const, basedOn: null,
+  content: { kind: 'text' as const, text: 'Hola', hashtags: [], aspectRatio: null },
+  createdAt: now, notes: [], violations: [],
+};
+
+it.each([
+  v2({ brandKit: EMPTY_BRAND_KIT }),
+  v2({ contentTasks: [{ task: drafting }] }),
+  v2({ brandKit: EMPTY_BRAND_KIT, contentTasks: [] }),
+])('accepts v2 sections without changing any task', (file) => {
+  expect(aiHqExportSchema.parse(file)).toEqual(file);
+  expect(parseExportFile(JSON.stringify(file))).toEqual({ ok: true, export: file });
+});
+
+it('aggregates missing, unknown and invalid v2 fields with paths', () => {
+  expect(parseExportFile(JSON.stringify(v2({ agents: [] })))).toMatchObject({
+    ok: false, issues: [
+      { code: 'unknown_key', path: ['sections', 'agents'] },
+      { code: 'missing_section', path: ['sections'] },
+    ],
+  });
+  const file = { ...v2({ contentTasks: [{ task: { ...brief, title: 3 }, revision: 1 }] }), extra: true };
+  expect(parseExportFile(JSON.stringify(file))).toMatchObject({
+    ok: false, issues: expect.arrayContaining([
+      { code: 'unknown_key', path: ['extra'], message: expect.any(String) },
+      { code: 'unknown_key', path: ['sections', 'contentTasks', 0, 'revision'], message: expect.any(String) },
+      { code: 'invalid_shape', path: ['sections', 'contentTasks', 0, 'task', 'title'], message: expect.any(String) },
+    ]),
+  });
+});
+
+it('reports duplicate ids, busy agents and unknown agents at their exact paths', () => {
+  const badAgents = {
+    ...drafting, assigneeId: 'unknown', outputs: [{ ...output, agentId: 'unknown' }],
+    handoffs: [{ id: 'handoff', at: now, fromVersion: 1, note: '', fromAgentId: 'a', toAgentId: 'b' }],
+  };
+  const tasks = [drafting, drafting, badAgents].map((task) => ({ task }));
+  const result = parseExportFile(JSON.stringify(v2({ contentTasks: tasks })));
+  if (result.ok) throw new Error('Expected an invalid export');
+  expect(result.issues.map(({ code, path }) => [code, path])).toEqual(expect.arrayContaining([
+    ['duplicate_id', ['sections', 'contentTasks', 1, 'task', 'id']],
+    ['agent_busy', ['sections', 'contentTasks', 1, 'task', 'assigneeId']],
+    ...[['assigneeId'], ['outputs', 0, 'agentId'], ['handoffs', 0, 'fromAgentId'], ['handoffs', 0, 'toAgentId']]
+      .map((path) => ['unknown_agent', ['sections', 'contentTasks', 2, 'task', ...path]]),
+  ]));
+  const tooMany = Array.from({ length: 201 }, (_, i) => ({ task: { ...brief, id: taskId(i) } }));
+  expect(parseExportFile(JSON.stringify(v2({ contentTasks: tooMany })))).toMatchObject({
+    ok: false, issues: [{ code: 'too_many', path: ['sections', 'contentTasks'] }],
+  });
+});
+
+it('round trips 200 tasks at the byte limit alongside a full kit', () => {
+  const review = {
+    ...drafting, status: 'review' as const,
+    history: [...drafting.history, { from: 'drafting' as const, to: 'review' as const, at: now }],
+    outputs: Array.from({ length: 7 }, (_, i) => ({
+      ...output, version: i + 1, content: { ...output.content, text: '' },
+    })),
+  };
+  let remaining = TASK_MAX_BYTES - taskByteSize(review);
+  const outputs = review.outputs.map((version) => {
+    const emoji = Math.min(6000, Math.floor(remaining / 4));
+    remaining -= emoji * 4;
+    const ascii = Math.min(6000 - emoji, remaining);
+    remaining -= ascii;
+    return { ...version, content: { ...version.content, text: '🚲'.repeat(emoji) + 'a'.repeat(ascii) } };
+  });
+  const task = { ...review, outputs };
+  expect(taskByteSize(task)).toBe(TASK_MAX_BYTES);
+  const file = v2({
+    brandKit: maximumKit(),
+    contentTasks: Array.from({ length: 200 }, (_, i) => ({ task: { ...task, id: taskId(i) } })),
+  });
+  const text = JSON.stringify(file);
+  expect(new TextEncoder().encode(text).length).toBeLessThanOrEqual(30_970_000);
+  expect(parseExportFile(text)).toEqual({ ok: true, export: file });
+}, 30_000);
