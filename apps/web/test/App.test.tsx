@@ -22,10 +22,14 @@ describe('App', () => {
     expect(column!.className).toContain('right-4');
   });
 
-  it('shows the "Tablero" button in the same column and mounts the board (004, FR-028)', async () => {
+  it('shows the "Tablero" button left of "Recentrar", outside the brand kit column (004, FR-028)', async () => {
     render(<App />);
     const button = screen.getByRole('button', { name: 'Tablero' });
-    expect(button.closest('[data-testid="brand-kit-column"]')).toBeTruthy();
+    // In the column it made the column taller and covered the agent panel at 1024 × 600.
+    expect(button.closest('[data-testid="brand-kit-column"]')).toBeNull();
+    for (const name of ['absolute', 'bottom-4', 'right-[7.5rem]']) {
+      expect(button.className).toContain(name);
+    }
     await userEvent.click(button);
     expect(screen.getByRole('region', { name: 'Tablero de contenido' })).toBeTruthy();
     await userEvent.click(button);

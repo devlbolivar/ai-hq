@@ -414,6 +414,8 @@ test.describe('US3 — saber si la generación está bloqueada y por qué', () =
       page.getByLabel('Agente seleccionado'),
       page.getByRole('button', { name: 'Recentrar' }),
       page.getByRole('switch'),
+      // 004: the board button must stay clear too (FR-028).
+      page.getByRole('button', { name: 'Tablero' }),
     ]) {
       const other = await box(control);
       expect(overlap(noticeBox, other), `notice vs ${String(control)}`).toBe(false);
