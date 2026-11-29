@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-28
 
-**Status**: Clarified (2026-11-28, pendiente de aprobación del usuario)
+**Status**: Approved (2026-11-28, aprobada por el usuario tras `/speckit-clarify`)
 
 **Input**: User description: "004-content-pipeline — Tareas de contenido (PROMPT.md §004). ContentTask {id,
 title, brief, platform: instagram|tiktok|youtube|linkedin|x, format:
