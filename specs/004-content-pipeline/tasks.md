@@ -215,7 +215,7 @@ un link (US5).
 la versión anterior" (US6).
 
 - [x] T071 [US6] RED→GREEN: handoff dialog in `apps/web/src/ui/board/HandoffDialog.tsx` with tests in `apps/web/test/ui/board/HandoffDialog.test.tsx` — current agent absent, busy agents disabled with the reason, optional note, sends `handoff`; history shows the handoff (US6-1–US6-3; FR-027; data-model.md `Handoff.note`, `Handoff.fromVersion`)
-- [ ] T072 [US6] E2E in `apps/web/e2e/content.spec.ts`: Trend Scout task in review → "Pasar a…" Scriptwriter with a note → "Redactando" assigned to the Scriptwriter, who walks to its desk → version 2 based on version 1 with "Parte de la versión anterior" (US6)
+- [x] T072 [US6] E2E in `apps/web/e2e/content.spec.ts`: Trend Scout task in review → "Pasar a…" Scriptwriter with a note → "Redactando" assigned to the Scriptwriter, who walks to its desk → version 2 based on version 1 with "Parte de la versión anterior" (US6)
 
 ---
 

@@ -381,3 +381,53 @@ test('US5: copy, export, schedule and publish the approved task (PROMPT e2e 1)',
   await expect.poll(async () => (await taskByTitle(page, title)).status).toBe('published');
   await expect(dialog.getByRole('link', { name: 'https://example.com/p/1' })).toBeVisible();
 });
+
+test('US6: hand a Trend Scout task to the Scriptwriter, who starts from version 1', async ({
+  page,
+  request,
+}) => {
+  const scout = 'Investigación de tendencias';
+  const response = await request.post('/api/tasks', {
+    data: {
+      title: scout,
+      brief: 'Tendencias de cocina de otoño',
+      platform: 'instagram',
+      format: 'carousel',
+      pillar: 'Nutrición',
+      priority: 'med',
+      dueDate: null,
+      tags: [],
+    },
+  });
+  const created = (await response.json()) as { task: { id: string }; revision: number };
+  await request.post(`/api/tasks/${created.task.id}/assign`, {
+    data: { agentId: 'trend-scout', expectedRevision: created.revision },
+  });
+  // Opened after the API writes: the page reads them on load.
+  await openOffice(page);
+  await page.keyboard.press('b');
+  await expect
+    .poll(async () => (await taskByTitle(page, scout)).status, { timeout: 30_000 })
+    .toBe('review');
+
+  await cardOf(page, scout).getByRole('button', { name: scout, exact: true }).click();
+  const dialog = detail(page, scout);
+  await dialog.getByRole('button', { name: 'Pasar a…' }).click();
+  const handoff = page.getByRole('dialog', { name: 'Pasar a…' });
+  await expect(handoff.getByRole('radio', { name: /Trend Scout/ })).toHaveCount(0);
+  await handoff.getByRole('radio', { name: /Scriptwriter/ }).check();
+  await handoff.getByRole('textbox', { name: 'Nota' }).fill('Convierte esto en un guion');
+  await handoff.getByRole('button', { name: 'Pasar' }).click();
+  await expect
+    .poll(async () => {
+      const task = await taskByTitle(page, scout);
+      return [task.status, task.assigneeId];
+    })
+    .toEqual(['drafting', 'scriptwriter']);
+  await expect.poll(async () => (await agent(page, 'scriptwriter')).forced).toBe(true);
+  await expect
+    .poll(async () => (await taskByTitle(page, scout)).versions, { timeout: 30_000 })
+    .toBe(2);
+  const notes = dialog.getByRole('list', { name: 'Notas del borrador' });
+  await expect(notes.getByText(/^Parte de la versión 1 de Trend Scout/)).toBeVisible();
+});
