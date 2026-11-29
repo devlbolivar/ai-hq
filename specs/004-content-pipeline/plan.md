@@ -41,7 +41,7 @@ paquete de la 003), Testing Library + jsdom + MSW, Playwright (nuevo proyecto `c
 empieza a caminar < 1 s tras soltar la tarjeta (SC-008); idea → aprobado y copiado < 2 min (SC-001)
 
 **Constraints**: dominio puro; transiciones solo por comandos validados en el servidor; copiar/exportar
-solo la versión aprobada; export ≤ 10 MB con todo al máximo; las e2e de la 001–003 siguen pasando con
+solo la versión aprobada; export ≤ 32 MiB con todo al máximo y ≤ 150 KiB por tarea; las e2e de la 001–003 siguen pasando con
 el botón del tablero en pantalla
 
 **Scale/Scope**: 1 usuario, ≤ 200 tareas, ≤ 20 versiones por tarea, 6 historias, ~43 requisitos
@@ -106,7 +106,7 @@ packages/domain/
 
 packages/shared/                    # Bloque B (Codex), index.ts (Claude)
 ├── src/contentTask.ts              # forma Zod de tarea, borrador, comandos; parseTaskInput, parseDraftOutput
-├── src/exportEnvelope.ts           # v2 + v1, IMPORT_MAX_BYTES 10 MB, parse de contentTasks
+├── src/exportEnvelope.ts           # v2 + v1, IMPORT_MAX_BYTES 32 MiB, parse de contentTasks
 ├── src/api.ts                      # respuestas de tareas y import ampliado
 └── test/*.test.ts
 

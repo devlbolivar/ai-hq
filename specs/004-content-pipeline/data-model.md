@@ -151,8 +151,8 @@ están en [Reglas: valores y fuentes](#reglas-valores-y-fuentes).
 ### Reglas: valores y fuentes
 
 Verificación cruzada del 2026-11-28 (propuesta de Codex con fuentes oficiales + búsqueda propia).
-**Estado: propuesta pendiente de aprobación del usuario** (clarificación Q5): donde difiere de FR-019
-se indica con ⚠ y el valor de la spec entre paréntesis. "—" = sin regla (la red no fija un tope
+**Estado: aprobada por el usuario el 2026-11-28 y llevada a FR-019**; ⚠ marca lo que cambió respecto a
+la tabla de clarify (valor anterior entre paréntesis). "—" = sin regla (la red no fija un tope
 oficial confirmado). Los rangos oficiales de ratio se traducen al conjunto discreto `AspectRatio`
 (9:16 = 0,5625; 4:5 = 0,8; 1:1; 16:9 = 1,78).
 
@@ -207,13 +207,14 @@ Ver la tabla completa de transiciones, guardas y códigos en
 Los límites de FR-002 no bastan para garantizar FR-040a: solo el feedback válido de una tarea (19 ×
 1000 caracteres, hasta 4 bytes cada uno en UTF-8) ocupa ~76 KB, y 200 tareas así ~15 MB. Un grafema
 además puede ocupar muchos bytes. Por eso el tamaño se acota **en bytes** del JSON compacto UTF-8 de la
-tarea serializada (medido por el dominio con `TextEncoder`, estándar), además de los límites por campo:
-**propuesta pendiente de aprobación del usuario** (ver la pregunta de tamaño antes de `/speckit-tasks`).
+tarea serializada (medido por el dominio con `TextEncoder`, estándar), además de los límites por campo
+(aprobado por el usuario el 2026-11-28, FR-002 y FR-040a):
 
-| Concepto | Límite propuesto |
+| Concepto | Límite |
 |---|---|
-| Tarea serializada (todo: datos, versiones, feedback, handoffs, historial) | ≤ `TASK_MAX_BYTES` |
-| Sobre exportado | ≤ 200 × `TASK_MAX_BYTES` + 250 000 bytes (brand kit y sobre) ≤ `IMPORT_MAX_BYTES` |
+| Tarea serializada (todo: datos, versiones, feedback, handoffs, historial) | ≤ `TASK_MAX_BYTES` = 153 600 bytes (150 KiB) |
+| Sobre exportado | ≤ 200 × 153 600 + 250 000 (brand kit ≤ ~60 KB con escapes, sobre y separadores) = 30 970 000 bytes |
+| `IMPORT_MAX_BYTES` | 33 554 432 bytes (32 MiB) ≥ 30 970 000 ✓ |
 
 Un comando que dejaría la tarea por encima de `TASK_MAX_BYTES` se rechaza con `task_too_large`
 ("La tarea ha alcanzado su tamaño máximo: apruébala o recházala"), como el límite de versiones.

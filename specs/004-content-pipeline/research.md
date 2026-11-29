@@ -56,7 +56,7 @@ con base temporal, Node ≥ 22.16).
 - **Decision**: `EXPORT_VERSION = 2`; `aiHqExportSchema` v2 con `sections: { brandKit?, contentTasks? }`
   (al menos una). `parseExportFile` acepta `version: 1` (solo `brandKit`, reglas de la 003 intactas) y
   `version: 2`; cualquier otra → `unknown_version`. Exportar escribe siempre v2 con las dos secciones.
-  `IMPORT_MAX_BYTES = 10_485_760`. La respuesta de import pasa a `imported: ('brandKit' |
+  `IMPORT_MAX_BYTES = 33_554_432` (32 MiB, enmienda de FR-040a). La respuesta de import pasa a `imported: ('brandKit' |
   'contentTasks')[]` (en el orden del archivo) con el estado de cada sección importada. La validación
   de `contentTasks` comprueba además: ids únicos, agentes asignados del catálogo de la 002, tareas en
   "Redactando" se importan bloqueadas (FR-041) y como máximo 200 tareas.
@@ -161,7 +161,7 @@ con base temporal, Node ≥ 22.16).
 - **Decision**: además de los límites por campo, el dominio mide los bytes UTF-8 del JSON compacto de
   la tarea (`TextEncoder`) y rechaza el comando que la dejaría por encima de `TASK_MAX_BYTES`
   (`task_too_large`); `IMPORT_MAX_BYTES` ≥ 200 × `TASK_MAX_BYTES` + 250 000. Valores en
-  [data-model.md](./data-model.md#tamaños), pendientes de aprobación (afectan a FR-040a).
+  [data-model.md](./data-model.md#tamaños): 150 KiB por tarea, 32 MiB de import (aprobados, FR-002 y FR-040a).
 - **Rationale**: Codex demostró que los límites de FR-002 permiten ~15 MB solo en feedback; un
   presupuesto en bytes es la única cota exacta (un grafema puede ocupar muchos bytes).
 - **Alternatives considered**: acotar solo el tamaño de cada versión (no cubre el feedback ni los

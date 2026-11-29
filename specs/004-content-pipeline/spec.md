@@ -38,7 +38,8 @@ hallazgos confirmados que no requerían decisión del usuario ya están aplicado
   y editar tareas nunca se bloquea.
 - Q: ¿Cómo entran las tareas en el archivo de export/import "AI HQ export"? → A: El sobre pasa a la
   versión 2 con las secciones del brand kit y de las tareas; importar acepta archivos v1 (solo brand
-  kit) y v2 y sustituye solo las secciones que trae; el límite de import sube a 10 MB y los límites de
+  kit) y v2 y sustituye solo las secciones que trae; el límite de import sube a 10 MB (enmendado a 32 MB
+  en la sesión del plan) y los límites de
   las tareas garantizan que todo lo exportado se puede reimportar.
 - Q: ¿Qué alcance tienen en la 004 el handoff y la exportación de slides como imágenes 1080x1350? → A:
   Handoff manual desde la revisión ("Pasar a…", el agente nuevo parte de la versión revisada); la
@@ -48,6 +49,18 @@ hallazgos confirmados que no requerían decisión del usuario ya están aplicado
   tabla de FR-019, que el plan verifica con su fuente oficial; cualquier valor que difiera vuelve al
   usuario para aprobación antes de `/speckit-tasks`. Todo incumplimiento se marca y aprobar exige
   confirmación explícita (no bloquea).
+
+### Session 2026-11-28 (plan)
+
+Enmiendas aprobadas por el usuario durante `/speckit-plan`, tras la verificación cruzada con Codex.
+
+- Q: ¿Se actualiza FR-019 con los valores verificados con fuentes oficiales? → A: Sí: FR-019 pasa a la
+  tabla verificada (Instagram 5 hashtags, Reel ≤ 1200 s, YouTube ≤ 60 hashtags entre título y
+  descripción, LinkedIn vídeo ≤ 900 s, TikTok vídeo ≤ 3600 s, ratios a partir de los rangos oficiales)
+  y se quitan las reglas sin fuente oficial (Story: texto y hashtags; YouTube Post: texto y hashtags).
+- Q: ¿Qué límites de tamaño garantizan que todo lo exportado se reimporta, si FR-002 permite tareas que
+  no caben en 10 MB? → A: Cada tarea completa ocupa como máximo 150 KB (al alcanzarlo, "Pedir cambios"
+  y "Pasar a…" se deshabilitan) y el límite de import sube a 32 MB.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -333,6 +346,7 @@ parte de la versión 1 del Trend Scout.
   | Motivo de rechazo / nota de handoff | 0–1000 caracteres |
   | Link de publicación | dirección web absoluta `http`/`https`, 1–2048 caracteres |
   | Versiones por tarea | 1–20 |
+  | Tamaño de la tarea completa (con versiones, feedback, handoffs e historial) | ≤ 150 KB |
 
 - **FR-003**: Una tarea MUST crearse en "Idea" si le falta el brief o el pilar, y en "Brief" si los tiene;
   completar brief y pilar de una tarea en "Idea" la pasa a "Brief", y vaciarlos en "Brief" la devuelve a
@@ -409,27 +423,29 @@ parte de la versión 1 del Trend Scout.
 
 - **FR-019**: El sistema MUST tener reglas por red y formato sobre: longitud del texto principal
   (caption, post o cada post del hilo, título y descripción en YouTube), número máximo de hashtags,
-  duración del video, número de slides y ratio de aspecto. Los valores MUST ser estos (el plan documenta
-  la fuente oficial y la fecha de cada uno; un valor que no coincida con su fuente se corrige aquí solo
-  con aprobación del usuario antes de `/speckit-tasks`):
+  duración del video, número de slides y ratio de aspecto. Los valores MUST ser estos (verificados con
+  fuentes oficiales el 2026-11-28; fuente de cada uno en data-model.md):
 
-  | Red | Formato | Texto | Hashtags | Duración | Slides | Ratio |
+  | Red | Formato | Texto | Hashtags | Duración | Slides / posts | Ratio |
   |---|---|---|---|---|---|---|
-  | Instagram | Reel | caption ≤ 2200 | ≤ 30 | ≤ 180 s | — | 9:16 |
-  | Instagram | Carrusel | caption ≤ 2200 | ≤ 30 | — | 2–20 | 4:5 o 1:1 |
-  | Instagram | Story | texto ≤ 2200 | ≤ 10 | ≤ 60 s | — | 9:16 |
-  | Instagram | Post | caption ≤ 2200 | ≤ 30 | — | — | 4:5 o 1:1 |
-  | TikTok | Short | caption ≤ 4000 | sin límite propio | ≤ 600 s | — | 9:16 |
-  | TikTok | Carrusel | caption ≤ 4000 | sin límite propio | — | 2–35 | 9:16 |
-  | YouTube | Video | título ≤ 100, descripción ≤ 5000 | ≤ 15 | — | — | 16:9 |
-  | YouTube | Short | título ≤ 100, descripción ≤ 5000 | ≤ 15 | ≤ 180 s | — | 9:16 |
-  | YouTube | Post | texto ≤ 5000 | ≤ 15 | — | — | — |
-  | LinkedIn | Post | texto ≤ 3000 | sin límite propio | — | — | — |
-  | LinkedIn | Carrusel | texto ≤ 3000 | sin límite propio | — | 2–300 | 4:5 o 1:1 |
-  | LinkedIn | Video | texto ≤ 3000 | sin límite propio | ≤ 600 s | — | 16:9, 1:1 o 9:16 |
-  | X | Post | ≤ 280 | sin límite propio | — | — | — |
-  | X | Hilo | ≤ 280 por post, 2–25 posts | sin límite propio | — | — | — |
-  | X | Video | ≤ 280 | sin límite propio | ≤ 140 s | — | 16:9 o 1:1 |
+  | Instagram | Reel | caption ≤ 2200 | ≤ 5 | ≤ 1200 s | — | 9:16, 4:5, 1:1 o 16:9 |
+  | Instagram | Carrusel | caption ≤ 2200 | ≤ 5 | — | 2–20 slides | 4:5, 1:1 o 16:9 |
+  | Instagram | Story | — | — | ≤ 60 s | — | — |
+  | Instagram | Post | caption ≤ 2200 | ≤ 5 | — | — | 4:5, 1:1 o 16:9 |
+  | TikTok | Short | caption ≤ 4000 | — | ≤ 3600 s | — | — |
+  | TikTok | Carrusel | descripción ≤ 4000 | — | — | 2–35 slides | — |
+  | YouTube | Video | título ≤ 100, descripción ≤ 5000 | ≤ 60 entre título y descripción | ≤ 43 200 s | — | — |
+  | YouTube | Short | título ≤ 100, descripción ≤ 5000 | ≤ 60 entre título y descripción | ≤ 180 s | — | 9:16, 4:5 o 1:1 |
+  | YouTube | Post | — | — | — | — | — |
+  | LinkedIn | Post | texto ≤ 3000 | — | — | — | — |
+  | LinkedIn | Carrusel | texto ≤ 3000 | — | — | 2–300 slides | — |
+  | LinkedIn | Video | texto ≤ 3000 | — | ≤ 900 s | — | — |
+  | X | Post | ≤ 280 | — | — | — | — |
+  | X | Hilo | ≤ 280 por post | — | — | 2–25 posts | — |
+  | X | Video | ≤ 280 | — | ≤ 140 s | — | — |
+
+  "—" significa que no hay regla (la red no fija un tope oficial). Los hashtags se cuentan por
+  aparición en los campos publicados.
 
 - **FR-020**: Cada borrador MUST validarse contra las reglas de su red y formato al producirse, y el
   resultado (lista de incumplimientos con regla, valor encontrado y límite) MUST guardarse con esa
@@ -451,8 +467,9 @@ parte de la versión 1 del Trend Scout.
   y devolver la tarea a "Redactando" con el mismo agente; la versión siguiente MUST producirse teniendo en
   cuenta todo el feedback recibido por la tarea.
 - **FR-025**: "Rechazar" MUST pedir confirmación y admitir un motivo opcional, que queda en el historial.
-- **FR-026**: Al alcanzar el máximo de versiones (FR-002), "Pedir cambios" y "Pasar a…" MUST
-  deshabilitarse con el motivo; la tarea solo puede aprobarse o rechazarse.
+- **FR-026**: Al alcanzar el máximo de versiones o el tamaño máximo de la tarea (FR-002), "Pedir
+  cambios" y "Pasar a…" MUST deshabilitarse con el motivo; la tarea solo puede aprobarse o rechazarse.
+  Ninguna acción puede dejar una tarea por encima de su tamaño máximo.
 
 **Handoff**
 
@@ -512,9 +529,9 @@ parte de la versión 1 del Trend Scout.
   indicando qué secciones se sustituirán y sustituir de forma atómica **solo** esas secciones (un archivo
   con solo el brand kit no toca las tareas, y viceversa). Si no es válido, MUST mostrar todos los errores
   juntos y no cambiar nada.
-- **FR-040a**: El límite de tamaño del archivo de import MUST subir de 1 MB (FR-028 de la 003) a 10 MB,
-  y los límites de las tareas (FR-002, FR-004 y el tamaño máximo de cada versión que fije el plan) MUST
-  garantizar que el archivo exportado con todo al máximo cabe en ese límite y se reimporta sin pérdidas.
+- **FR-040a**: El límite de tamaño del archivo de import MUST subir de 1 MB (FR-028 de la 003) a 32 MB,
+  y los límites de las tareas (FR-002 y FR-004, incluido el tamaño máximo por tarea) MUST garantizar
+  que el archivo exportado con todo al máximo cabe en ese límite y se reimporta sin pérdidas.
 - **FR-041**: Al importar tareas, toda tarea en "Redactando" MUST importarse como "Bloqueada" a la espera
   de "Reintentar" (no se retoma sola), y los agentes asignados MUST existir en el equipo; si no, el
   archivo se rechaza indicando qué tarea y qué agente.

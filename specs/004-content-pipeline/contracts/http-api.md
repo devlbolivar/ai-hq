@@ -2,14 +2,14 @@
 
 Amplía la API de la 003 (sin cambios en `/api/health`, `/api/brand-kit` ni `/api/generation/check`).
 Todos los cuerpos son JSON UTF-8; las escrituras exigen `content-type: application/json` (415 si no) y
-un cuerpo ≤ 256 KB (413), salvo `/api/import` (≤ 10 MB). Cada cuerpo de entrada y salida tiene su
+un cuerpo ≤ 256 KB (413), salvo `/api/import` (≤ 32 MiB). Cada cuerpo de entrada y salida tiene su
 esquema Zod en `@ai-hq/shared`; la web valida las respuestas con esos mismos esquemas. Errores de
 forma: `{ error: 'invalid_request', issues: Issue[] }` (400) con el `Issue` de la 003.
 
 | Archivo | Contenido | Responsable |
 |---|---|---|
 | `packages/shared/src/contentTask.ts` | `taskInputShapeSchema`, `parseTaskInput`, `draftOutputShapeSchema`, `parseDraftOutput`, `contentTaskSchema` (forma estricta de la tarea guardada), `parseStoredTask`, `taskEnvelopeSchema`, esquemas de cada comando | Codex (B) |
-| `packages/shared/src/exportEnvelope.ts` | v2 + v1, `EXPORT_VERSION = 2`, `IMPORT_MAX_BYTES = 10_485_760`, `parseExportFile` | Codex (B) |
+| `packages/shared/src/exportEnvelope.ts` | v2 + v1, `EXPORT_VERSION = 2`, `IMPORT_MAX_BYTES = 33_554_432`, `parseExportFile` | Codex (B) |
 | `packages/shared/src/api.ts` | respuestas de tareas, errores ampliados, `importResponseSchema` v2 | Codex (B) |
 | `packages/shared/src/index.ts` | reexportaciones | Claude |
 | `apps/server/src/db/*` | migración 1 → 2, `contentTasksTable`, `transaction(fn)` | Codex (B) |
