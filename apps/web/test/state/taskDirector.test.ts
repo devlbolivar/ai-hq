@@ -221,10 +221,16 @@ describe('directTasks — cleanup', () => {
 
 describe('directTasks against the real simulation (FR-013, FR-016, FR-018)', () => {
   /** Plays the hook: applies orders and phases, records produces, advances the clock. */
-  function play(tasks: ContentTask[], frames: number, sim0 = createSimulation(world, 5)) {
-    let sim = sim0;
+  function play(
+    tasks: ContentTask[],
+    frames: number,
+    start: { sim: Simulation; phases: Record<string, TaskPhase> } = {
+      sim: createSimulation(world, 5),
+      phases: {},
+    },
+  ) {
+    let { sim, phases } = start;
     let acc = 0;
-    let phases: Record<string, TaskPhase> = {};
     const produced: string[] = [];
     const inFlight = new Set<string>();
     for (let i = 0; i < frames; i++) {
@@ -241,7 +247,9 @@ describe('directTasks against the real simulation (FR-013, FR-016, FR-018)', () 
           produced.push(action.taskId);
           inFlight.add(action.taskId);
         } else {
-          const { [action.taskId]: _old, ...rest } = phases;
+          const rest = Object.fromEntries(
+            Object.entries(phases).filter(([id]) => id !== action.taskId),
+          );
           phases = action.phase ? { ...rest, [action.taskId]: action.phase } : rest;
         }
       }
@@ -261,7 +269,8 @@ describe('directTasks against the real simulation (FR-013, FR-016, FR-018)', () 
 
   it('a blocked task releases the agent back to autonomy', () => {
     const working = play([makeTask('drafting', { id: 'b' })], 600);
-    const { sim } = play([blockedTask({ id: 'b' })], 2, working.sim);
+    expect(working.phases.b?.kind).toBe('working');
+    const { sim } = play([blockedTask({ id: 'b' })], 2, working);
     const agent = sim.agents.find((a) => a.id === AGENT)!;
     expect(agent.forced).toBe(false);
   });

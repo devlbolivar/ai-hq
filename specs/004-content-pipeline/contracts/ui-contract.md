@@ -109,7 +109,9 @@ queda `working` sin temporizador mientras está forzado); **review** = `{ type: 
 al agente a su autonomía. Se emite release al terminar `PRESENT_MS`, al agotar `PRESENT_WAIT_MS` y, una
 sola vez, cuando la tarea del agente queda bloqueada (FR-018) o deja de estar en drafting/presentando.
 
-Constantes: `DRAFT_WORK_MS = 3000`, `PRESENT_MS = 2500`, `PRESENT_WAIT_MS = 10000`. Tareas bloqueadas
+Constantes: `DRAFT_WORK_MS = 3000`, `PRESENT_MS = 2500`, `PRESENT_WAIT_MS = 10000` y
+`PRESENT_RETRY_MS = 1000` (con la pizarra llena, la orden `review` se reintenta como mucho una vez por
+segundo para no repetir la noticia "Sin sitio libre" en cada cuadro). Tareas bloqueadas
 no generan órdenes de trabajo (solo el release). Una tarea pasa a "presentando" cuando su estado cambia de drafting a review en la
 caché con fase `working` (si llega a review por otra pestaña sin fase, no se presenta).
 
