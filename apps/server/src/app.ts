@@ -54,8 +54,8 @@ export function createApp(options: AppOptions): Hono {
     app.route('/api', contentRoutes(service, jsonOnly, limitBody(MAX_BODY_BYTES)));
   }
   app.route('/api', brandKitRoutes(options, queue));
-  app.route('/api', exchangeRoutes(options));
-  app.route('/api', generationRoutes(options.repository));
+  app.route('/api', exchangeRoutes(options, queue));
+  app.route('/api', generationRoutes(options.repository, queue));
   app.notFound((c) => c.json({ error: 'not_found' }, 404));
   return app;
 }

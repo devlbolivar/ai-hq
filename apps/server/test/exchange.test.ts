@@ -144,8 +144,9 @@ describe('brand kit exchange', () => {
     const restored = await importFile(text);
     expect(restored.status).toBe(200);
     expect(importResponseSchema.parse(await restored.json())).toEqual({
-      imported: ['brandKit'],
+      imported: ['brandKit', 'contentTasks'],
       brandKit: await repository.read(),
+      contentTasks: [],
     });
     expect(aiHqExportSchema.parse(await (await getExport()).json())).toEqual(exportedKit(kit));
   });

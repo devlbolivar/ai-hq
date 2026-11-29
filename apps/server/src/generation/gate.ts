@@ -5,6 +5,7 @@ import { generationCheckRequestSchema } from '@ai-hq/shared';
 import type { GenerationGateResult } from '@ai-hq/shared';
 import { shapeIssues } from '@ai-hq/shared';
 import type { BrandKitRepository } from '../brandKit/repository';
+import type { WriteQueue } from '../db/client';
 
 export type { GenerationGateResult };
 
@@ -37,7 +38,7 @@ export function generationGate(repository: Reader) {
   };
 }
 
-export function generationRoutes(repository: Reader) {
+export function generationRoutes(repository: Reader, queue: WriteQueue) {
   const gate = generationGate(repository);
   return new Hono().post('/generation/check', async (c) => {
     let input: unknown;
@@ -53,7 +54,7 @@ export function generationRoutes(repository: Reader) {
     }
 
     try {
-      const result = await gate.check(request.data.network);
+      const result = await queue(() => gate.check(request.data.network));
       return result.allowed ? c.json(result, 200) : c.json(result, 409);
     } catch {
       return c.json({ error: 'read_failed' }, 500);
