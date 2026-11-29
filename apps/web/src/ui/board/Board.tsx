@@ -1,18 +1,7 @@
 import { useStore } from 'zustand';
-import { NETWORKS } from '@ai-hq/domain';
+import { NETWORKS, STATUS_LABELS, TASK_STATUSES } from '@ai-hq/domain';
+import { Column } from './Column';
 import { officeStore, type BoardView, type OfficeStore } from '../../state/store';
-
-/** Status columns in the order of FR-007 (FR-029). */
-const STATUS_COLUMNS: readonly { readonly id: string; readonly name: string }[] = [
-  { id: 'idea', name: 'Idea' },
-  { id: 'brief', name: 'Brief' },
-  { id: 'drafting', name: 'Redactando' },
-  { id: 'review', name: 'En revisión' },
-  { id: 'approved', name: 'Aprobada' },
-  { id: 'scheduled', name: 'Programada' },
-  { id: 'published', name: 'Publicada' },
-  { id: 'rejected', name: 'Rechazada' },
-];
 
 const VIEWS: readonly { readonly id: BoardView; readonly label: string }[] = [
   { id: 'status', label: 'Por estado' },
@@ -29,7 +18,9 @@ export function Board({ store = officeStore }: { store?: OfficeStore }) {
   if (!open) return null;
 
   const columns =
-    view === 'status' ? STATUS_COLUMNS : NETWORKS.map(({ id, name }) => ({ id, name }));
+    view === 'status'
+      ? TASK_STATUSES.map((id) => ({ id, name: STATUS_LABELS[id] }))
+      : NETWORKS.map(({ id, name }) => ({ id, name }));
 
   return (
     <section
@@ -62,12 +53,7 @@ export function Board({ store = officeStore }: { store?: OfficeStore }) {
       </header>
       <div className="flex min-h-0 flex-1 gap-2 overflow-x-auto p-2">
         {columns.map(({ id, name }) => (
-          <div key={id} className="flex w-48 shrink-0 flex-col rounded-md bg-slate-800/70">
-            <h3 className="px-2 py-1 text-xs font-semibold text-slate-300">
-              {name} <span className="text-slate-500">(0)</span>
-            </h3>
-            <ul aria-label={`${name} (0)`} className="min-h-0 flex-1 overflow-y-auto px-1 pb-1" />
-          </div>
+          <Column key={id} name={name} tasks={[]} renderCard={() => null} />
         ))}
       </div>
     </section>
