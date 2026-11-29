@@ -45,6 +45,11 @@ export const draftOutputShapeSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
+export const provisionalDraftShapeSchema = z.strictObject({
+  content: draftOutputShapeSchema,
+  notes: textList,
+});
+
 export function parseDraftOutput(format: ContentFormat, input: unknown) {
   const shape = draftOutputShapeSchema.safeParse(input);
   if (!shape.success) return { ok: false as const, issues: shapeIssues(shape.error) };
