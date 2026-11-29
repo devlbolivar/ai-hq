@@ -208,6 +208,10 @@ it('does not persist malformed output or generator failures', async ({ onTestFin
   const previous = await repository.get(id);
   generator.generate
     .mockResolvedValueOnce({
+      content: { kind: 'text', text: 'Texto', hashtags: [], aspectRatio: null },
+      notes: 'Invalid notes shape',
+    } as unknown as Awaited<ReturnType<typeof generator.generate>>)
+    .mockResolvedValueOnce({
       content: { kind: 'thread', posts: ['wrong kind'], hashtags: [] },
       notes: [],
     })
@@ -216,13 +220,73 @@ it('does not persist malformed output or generator failures', async ({ onTestFin
       notes: [''],
     })
     .mockRejectedValueOnce(new Error('failed'));
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     expect(await service.command(id, 2, { type: 'produce' })).toEqual({
       status: 500,
       body: { error: 'generation_failed' },
     });
     expect(await repository.get(id)).toEqual(previous);
   }
+});
+
+it('returns the latest revision if an update loses the race after reading', async ({
+  onTestFinished,
+}) => {
+  const { brandKit, close, generator, repository } = setup();
+  onTestFinished(close);
+  const task = taskFixture();
+  await repository.insert(task);
+  const concurrent = { ...task, title: 'Edición concurrente' };
+  const service = createContentService({
+    repository: {
+      ...repository,
+      async update(edited, revision) {
+        await repository.update(concurrent, revision);
+        return repository.update(edited, revision);
+      },
+    },
+    brandKit,
+    generator,
+    clock,
+    newId: nextId(),
+  });
+
+  expect(await service.patch(task.id, { title: 'Edición local', expectedRevision: 1 })).toEqual({
+    status: 409,
+    body: { error: 'stale_revision', current: { task: concurrent, revision: 2 } },
+  });
+  expect(await repository.get(task.id)).toEqual({
+    state: 'stored',
+    task: concurrent,
+    revision: 2,
+  });
+});
+
+it('returns not found if a task disappears between the read and delete', async ({
+  onTestFinished,
+}) => {
+  const { brandKit, close, generator, repository } = setup();
+  onTestFinished(close);
+  const task = taskFixture();
+  await repository.insert(task);
+  const service = createContentService({
+    repository: {
+      ...repository,
+      async remove(id, revision) {
+        await repository.remove(id, revision);
+        return repository.remove(id, revision);
+      },
+    },
+    brandKit,
+    generator,
+    clock,
+    newId: nextId(),
+  });
+
+  expect(await service.remove(task.id, 1)).toEqual({
+    status: 404,
+    body: { error: 'not_found' },
+  });
 });
 
 it('caps creation at 200 tasks', async ({ onTestFinished }) => {

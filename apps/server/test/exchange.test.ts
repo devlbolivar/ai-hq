@@ -294,6 +294,19 @@ it('imports both sections atomically and returns them in file order', async () =
   });
 });
 
+it('rejects task imports when a transaction is unavailable before saving either section', async () => {
+  const original = await repository.save(EMPTY_BRAND_KIT, exportedAt);
+  const task = taskFixture();
+  await contentTasks.insert(task);
+  const withoutTransaction = createApp({ ...options(), transaction: undefined });
+
+  const result = await sendImport(withoutTransaction, { brandKit: readyKit, contentTasks: [] });
+  expect(result.status).toBe(500);
+  expect(await result.json()).toEqual({ error: 'write_failed' });
+  expect(await repository.read()).toEqual(original);
+  expect(await contentTasks.list()).toEqual({ state: 'stored', tasks: [{ task, revision: 1 }] });
+});
+
 it('reports invalid stored tasks when exporting', async () => {
   await db.run("INSERT INTO content_tasks VALUES ('bad', '{', 1, 'a', 'b')");
   const result = await getExport();

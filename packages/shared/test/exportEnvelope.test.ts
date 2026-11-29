@@ -213,6 +213,26 @@ it.each([
   expect(parseExportFile(JSON.stringify(file))).toEqual({ ok: true, export: file });
 });
 
+it('rejects content tasks in legacy files even when the brand kit is valid', () => {
+  const file = { ...emptyExport, sections: { brandKit: EMPTY_BRAND_KIT, contentTasks: [] } };
+  expect(parseExportFile(JSON.stringify(file))).toEqual({
+    ok: false,
+    issues: [
+      { code: 'unknown_key', path: ['sections', 'contentTasks'], message: expect.any(String) },
+    ],
+  });
+});
+
+it.each([
+  { contentTasks: {}, path: ['sections', 'contentTasks'] },
+  { contentTasks: [null], path: ['sections', 'contentTasks', 0] },
+])('reports malformed task sections at $path', ({ contentTasks, path }) => {
+  expect(parseExportFile(JSON.stringify(v2({ contentTasks })))).toEqual({
+    ok: false,
+    issues: [{ code: 'invalid_shape', path, message: expect.any(String) }],
+  });
+});
+
 it('aggregates missing, unknown and invalid v2 fields with paths', () => {
   expect(parseExportFile(JSON.stringify(v2({ agents: [] })))).toMatchObject({
     ok: false,
