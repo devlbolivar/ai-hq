@@ -9,8 +9,8 @@ export interface MouseActions {
   pointerLeave(): void;
   /** A click without drag at a host-relative point: the store decides what it picks (FR-026). */
   clickAt(screenPoint: Point): void;
-  /** While the editor dialog is open no office gesture acts (FR-029). */
-  isEditorOpen(): boolean;
+  /** While a modal (agent editor, brand kit form, context dialog) is open no gesture acts (FR-029, 003 FR-030). */
+  isModalOpen(): boolean;
 }
 
 /** The fields of a `PointerEvent` the mouse input reads. */
@@ -83,21 +83,21 @@ export function createMouseInput(actions: MouseActions, element?: Element): Mous
   };
 
   const hover = (event: PointerInfo) => {
-    if (actions.isEditorOpen() || !overScene(event.target)) return leave();
+    if (actions.isModalOpen() || !overScene(event.target)) return leave();
     hovering = true;
     actions.pointerMove(relative(event.clientX, event.clientY));
   };
 
   return {
     handlePointerDown(event) {
-      if (actions.isEditorOpen()) return;
+      if (actions.isModalOpen()) return;
       if (event.button !== PRIMARY_BUTTON || startsOnUiControl(event.target)) return;
       const at = { x: event.clientX, y: event.clientY };
       press = { start: at, last: at, dragging: false };
     },
     handlePointerMove(event) {
       // The editor opened mid-gesture: the press no longer acts behind the modal.
-      if (actions.isEditorOpen()) press = null;
+      if (actions.isModalOpen()) press = null;
       if (!press) return hover(event);
       const at = { x: event.clientX, y: event.clientY };
       if (!press.dragging) {
@@ -110,7 +110,7 @@ export function createMouseInput(actions: MouseActions, element?: Element): Mous
       hover(event);
     },
     handlePointerUp(event) {
-      if (actions.isEditorOpen()) press = null;
+      if (actions.isModalOpen()) press = null;
       if (press?.dragging) hover(event);
       const click = press !== null && !press.dragging;
       press = null;
@@ -120,7 +120,7 @@ export function createMouseInput(actions: MouseActions, element?: Element): Mous
       press = null;
     },
     handleWheel(event) {
-      if (actions.isEditorOpen()) return;
+      if (actions.isModalOpen()) return;
       if (event.deltaY === 0 || startsOnUiControl(event.target)) return;
       event.preventDefault();
       actions.zoomAt(relative(event.clientX, event.clientY), ZOOM_STEP ** -wheelNotches(event));

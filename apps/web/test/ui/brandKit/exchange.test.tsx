@@ -1,0 +1,223 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { createOfficeStore } from '../../../src/state/store';
+import { BrandKitButton } from '../../../src/ui/brandKit/BrandKitButton';
+import { BrandKitDialog } from '../../../src/ui/brandKit/BrandKitDialog';
+import { GenerationNotice } from '../../../src/ui/brandKit/GenerationNotice';
+import { server } from '../../msw/server';
+import { renderWithClient } from '../../renderWithClient';
+import { COMPLETE_KIT, INCOMPLETE_KIT, storedState } from '../../fixtures/brandKit';
+
+const EXPORT = {
+  format: 'ai-hq-export',
+  version: 1,
+  exportedAt: '2026-11-28T10:00:00.000Z',
+  sections: { brandKit: COMPLETE_KIT },
+};
+
+let downloads: { name: string; type: string }[] = [];
+
+beforeEach(() => {
+  downloads = [];
+  URL.createObjectURL = vi.fn(() => 'blob:export');
+  URL.revokeObjectURL = vi.fn();
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    downloads.push({ name: this.download, type: this.href });
+  });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+const newStore = () => createOfficeStore({ viewport: { width: 1280, height: 800 }, paused: true });
+
+function fakeServer(initial: unknown) {
+  let current = initial;
+  const posts: string[] = [];
+  server.use(
+    http.get('/api/brand-kit', () => HttpResponse.json(current as Record<string, unknown>)),
+    http.get('/api/export', () =>
+      HttpResponse.json(EXPORT, {
+        headers: { 'content-disposition': 'attachment; filename="ai-hq-export-2026-11-28.json"' },
+      }),
+    ),
+    http.post('/api/import', async ({ request }) => {
+      posts.push(await request.text());
+      current = storedState(COMPLETE_KIT);
+      return HttpResponse.json({
+        imported: ['brandKit'],
+        state: current as Record<string, unknown>,
+      });
+    }),
+  );
+  return posts;
+}
+
+async function openForm(store = newStore()) {
+  renderWithClient(
+    <>
+      <GenerationNotice store={store} />
+      <BrandKitButton store={store} />
+      <BrandKitDialog store={store} />
+    </>,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Brand kit' }));
+  await screen.findByRole('textbox', { name: 'Nicho' });
+  return { store, user };
+}
+
+const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
+const jsonFile = (text: string) => new File([text], 'kit.json', { type: 'application/json' });
+
+describe('Exportar JSON (US5-1, US5-2, FR-027)', () => {
+  it('downloads ai-hq-export-AAAA-MM-DD.json with the saved kit', async () => {
+    fakeServer(storedState(COMPLETE_KIT));
+    const { user } = await openForm();
+    await user.click(screen.getByRole('button', { name: 'Exportar JSON' }));
+    await waitFor(() =>
+      expect(downloads).toEqual([{ name: 'ai-hq-export-2026-11-28.json', type: 'blob:export' }]),
+    );
+    expect(screen.queryByText(/cambios sin guardar no están incluidos/)).toBeNull();
+  });
+
+  it('warns that unsaved changes are not included', async () => {
+    fakeServer(storedState(COMPLETE_KIT));
+    const { user } = await openForm();
+    await user.type(screen.getByRole('textbox', { name: 'Nicho' }), ' x');
+    await user.click(screen.getByRole('button', { name: 'Exportar JSON' }));
+    expect(
+      await screen.findByText('Exportado. Los cambios sin guardar no están incluidos.'),
+    ).toBeTruthy();
+  });
+});
+
+describe('Importar JSON (US5-3–US5-6, FR-028, FR-029)', () => {
+  it('rejects a file over 1 MB before reading it', async () => {
+    const posts = fakeServer(storedState(INCOMPLETE_KIT));
+    const { user } = await openForm();
+    const big = jsonFile('x');
+    Object.defineProperty(big, 'size', { value: 1_048_577 });
+    const read = vi.spyOn(big, 'text');
+    await user.upload(fileInput(), big);
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('Archivo demasiado grande (máximo 1 MB)')).toBeTruthy();
+    expect(read).not.toHaveBeenCalled();
+    expect(posts).toEqual([]);
+  });
+
+  it('lists the errors of an invalid file without asking for confirmation', async () => {
+    const posts = fakeServer(storedState(INCOMPLETE_KIT));
+    const { user } = await openForm();
+    await user.upload(fileInput(), jsonFile('esto no es json'));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(posts).toEqual([]);
+  });
+
+  it('names the field of each import error', async () => {
+    fakeServer(storedState(INCOMPLETE_KIT));
+    const { user } = await openForm();
+    const bad = {
+      ...EXPORT,
+      sections: { brandKit: { ...COMPLETE_KIT, voice: { ...COMPLETE_KIT.voice, tono: 'x' } } },
+    };
+    await user.upload(fileInput(), jsonFile(JSON.stringify(bad)));
+    const alert = await screen.findByRole('alert');
+    expect(
+      within(alert).getByText('sections.brandKit.voice.tono: Campo desconocido.'),
+    ).toBeTruthy();
+  });
+
+  it('a valid file asks to replace (mentioning unsaved changes), imports and hydrates the form', async () => {
+    const posts = fakeServer(storedState(INCOMPLETE_KIT));
+    const { user } = await openForm();
+    await user.type(screen.getByRole('textbox', { name: 'Audiencia' }), 'borrador');
+    await user.upload(fileInput(), jsonFile(JSON.stringify(EXPORT)));
+    const confirm = await screen.findByRole('alertdialog', {
+      name: '¿Sustituir el brand kit actual?',
+    });
+    expect(
+      within(confirm).getByText('Hay cambios sin guardar en el formulario que se descartarán.'),
+    ).toBeTruthy();
+    await user.click(within(confirm).getByRole('button', { name: 'Confirmar' }));
+    expect(await screen.findByText('Brand kit importado')).toBeTruthy();
+    expect(posts).toEqual([JSON.stringify(EXPORT)]);
+    expect((screen.getByRole('textbox', { name: 'Nicho' }) as HTMLInputElement).value).toBe(
+      COMPLETE_KIT.niche,
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Generación bloqueada' })).toBeNull(),
+    );
+  });
+
+  it('cancelling the confirmation changes nothing', async () => {
+    const posts = fakeServer(storedState(INCOMPLETE_KIT));
+    const { user } = await openForm();
+    await user.upload(fileInput(), jsonFile(JSON.stringify(EXPORT)));
+    const confirm = await screen.findByRole('alertdialog', {
+      name: '¿Sustituir el brand kit actual?',
+    });
+    expect(within(confirm).queryByText(/cambios sin guardar/)).toBeNull();
+    await user.click(within(confirm).getByRole('button', { name: 'Cancelar' }));
+    expect(posts).toEqual([]);
+    expect((screen.getByRole('textbox', { name: 'Nicho' }) as HTMLInputElement).value).toBe(
+      INCOMPLETE_KIT.niche,
+    );
+  });
+
+  it('lists the errors of a server 400', async () => {
+    fakeServer(storedState(INCOMPLETE_KIT));
+    server.use(
+      http.post('/api/import', () =>
+        HttpResponse.json(
+          {
+            error: 'invalid_export',
+            issues: [
+              {
+                path: ['sections', 'brandKit', 'niche'],
+                code: 'too_long',
+                message: 'Nicho: máximo 120 caracteres.',
+              },
+            ],
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    const { user } = await openForm();
+    await user.upload(fileInput(), jsonFile(JSON.stringify(EXPORT)));
+    await user.click(await screen.findByRole('button', { name: 'Confirmar' }));
+    const alert = await screen.findByRole('alert');
+    expect(within(alert).getByText('Nicho: máximo 120 caracteres.')).toBeTruthy();
+  });
+
+  it('"Importar JSON" from the notice in the invalid state runs the same flow (FR-015)', async () => {
+    const posts = fakeServer({
+      state: 'invalid',
+      issues: [
+        { path: [], code: 'not_canonical', message: 'El brand kit guardado no está normalizado.' },
+      ],
+    });
+    renderWithClient(<GenerationNotice store={newStore()} />);
+    const user = userEvent.setup();
+    const notice = await screen.findByRole('region', { name: 'Generación bloqueada' });
+    await within(notice).findByText('Generación bloqueada: el brand kit guardado no es válido');
+    expect(within(notice).getByRole('button', { name: 'Importar JSON' })).toBeTruthy();
+    await user.upload(
+      notice.querySelector<HTMLInputElement>('input[type="file"]')!,
+      jsonFile(JSON.stringify(EXPORT)),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Confirmar' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Generación bloqueada' })).toBeNull(),
+    );
+    expect(posts).toHaveLength(1);
+  });
+});

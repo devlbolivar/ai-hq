@@ -1,4 +1,6 @@
 import { useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { brandKitStatusFromCache } from '../api/brandKit';
 import { Application, Container, Graphics, type Ticker } from 'pixi.js';
 import {
   agentColorHex,
@@ -147,7 +149,7 @@ function updateAgents(
 
 /**
  * Mouse and keyboard drive the camera, hover, selection, pause and debug mode through the store,
- * and do nothing while the editor is open; returns a detach function.
+ * and do nothing while a modal (editor, brand kit, context) is open; returns a detach function.
  */
 function attachInput(app: Application, host: HTMLElement, store: OfficeStore): () => void {
   const camera = {
@@ -156,7 +158,7 @@ function attachInput(app: Application, host: HTMLElement, store: OfficeStore): (
     recenter: () => store.getState().recenter(),
     getViewport: () => store.getState().viewport,
   };
-  const modal = { isEditorOpen: () => store.getState().editor !== null };
+  const modal = { isModalOpen: () => store.getState().isModalOpen() };
   const pointer = {
     pointerMove: (screenPoint: Point) => store.getState().pointerMove(screenPoint),
     pointerLeave: () => store.getState().pointerLeave(),
@@ -201,13 +203,16 @@ function applyCamera(root: Container, camera: Camera): void {
  */
 export function OfficeCanvas({ store = officeStore }: { store?: OfficeStore }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
 
     const app = new Application();
-    const hook = installTestHook(window, store, import.meta.env);
+    const hook = installTestHook(window, store, import.meta.env, {
+      brandKitState: () => brandKitStatusFromCache(queryClient),
+    });
     let disposed = false;
     let initialized = false;
     let unsubscribe = () => {};
@@ -275,7 +280,7 @@ export function OfficeCanvas({ store = officeStore }: { store?: OfficeStore }) {
       hook?.dispose();
       if (initialized) app.destroy(true, { children: true });
     };
-  }, [store]);
+  }, [store, queryClient]);
 
   return <div ref={hostRef} className="absolute inset-0 touch-none overflow-hidden select-none" />;
 }

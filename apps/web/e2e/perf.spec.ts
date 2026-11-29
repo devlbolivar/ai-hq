@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { importBrandKit, INCOMPLETE_KIT } from './support/brandKit';
 import { openOffice, readAgents, readSelection, viewportOf } from './support/hook';
 
 /** SC-003 smoke (research R10): headless is noisy, so the bar is 50 fps instead of 60. */
@@ -35,11 +36,19 @@ test.describe('SC-003 — rendimiento (smoke headless)', () => {
   // One at a time: two frame-rate measurements must not share the GPU.
   test.describe.configure({ mode: 'serial' });
 
+  // 003 SC-007: measure with the "Generación bloqueada" notice on screen.
+  test.beforeAll(async ({ playwright }, testInfo) => {
+    const request = await playwright.request.newContext({ baseURL: testInfo.project.use.baseURL });
+    await importBrandKit(request, INCOMPLETE_KIT);
+    await request.dispose();
+  });
+
   test(`5 s of pan, zoom and hover keep the frame rate at ${MIN_FPS} fps or more`, async ({
     page,
   }) => {
     test.setTimeout(30_000);
     await openOffice(page);
+    await expect(page.getByRole('region', { name: 'Generación bloqueada' })).toBeVisible();
 
     const samples: number[] = [];
     const start = Date.now();
@@ -64,6 +73,7 @@ test.describe('SC-003 — rendimiento (smoke headless)', () => {
   }) => {
     test.setTimeout(40_000);
     await openOffice(page);
+    await expect(page.getByRole('region', { name: 'Generación bloqueada' })).toBeVisible();
     await page.evaluate(() =>
       (
         window as unknown as { __AIHQ__: { test: { patrol(on: boolean): void } } }

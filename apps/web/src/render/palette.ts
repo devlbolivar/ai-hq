@@ -69,6 +69,18 @@ export function toCss(color: number): string {
   return `#${color.toString(16).padStart(6, '0')}`;
 }
 
+/**
+ * CSS color of each network in the HTML UI (003, FR-012): the same identity as its office screen,
+ * never an official logo color scheme.
+ */
+export const NETWORK_COLORS: Readonly<Record<SocialNetwork, string>> = {
+  instagram: toCss(networkStyles.instagram.color),
+  tiktok: toCss(networkStyles.tiktok.color),
+  youtube: toCss(networkStyles.youtube.color),
+  linkedin: toCss(networkStyles.linkedin.color),
+  x: toCss(networkStyles.x.color),
+};
+
 /** Spanish status labels for cards, panel and the selected agent's bubble (FR-025). */
 export const STATUS_LABELS: Readonly<Record<AgentStatus, string>> = {
   idle: 'Desocupado',

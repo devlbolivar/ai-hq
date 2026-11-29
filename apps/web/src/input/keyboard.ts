@@ -16,8 +16,8 @@ export interface KeyboardCameraActions {
   deselect(): void;
   /** `Space`: pauses or resumes the simulation (FR-020). */
   togglePause(): void;
-  /** While the editor dialog is open no office shortcut acts (FR-029). */
-  isEditorOpen(): boolean;
+  /** While a modal (agent editor, brand kit form, context dialog) is open no shortcut acts (FR-029, 003 FR-030). */
+  isModalOpen(): boolean;
 }
 
 export interface KeyboardInput {
@@ -70,7 +70,7 @@ export function createKeyboardInput(actions: KeyboardCameraActions): KeyboardInp
   return {
     handleKeyDown(event) {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
-      if (actions.isEditorOpen()) return;
+      if (actions.isModalOpen()) return;
       if (handleTeamKey(event, actions)) {
         event.preventDefault();
         return;
@@ -97,7 +97,7 @@ export function createKeyboardInput(actions: KeyboardCameraActions): KeyboardInp
       held.delete(event.key.toLowerCase());
     },
     tick(dtMs) {
-      if (actions.isEditorOpen()) {
+      if (actions.isModalOpen()) {
         held.clear();
         return;
       }

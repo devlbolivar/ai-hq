@@ -4,15 +4,15 @@
   "type": "module",
   "packageManager": "pnpm@12.23.0",
   "engines": {
-    "node": ">=22"
+    "node": "^22.22.2 || ^24.15.0 || >=26"
   },
   "scripts": {
-    "dev": "pnpm --filter @ai-hq/web dev",
+    "dev": "pnpm --parallel --filter @ai-hq/web --filter @ai-hq/server dev",
     "build": "pnpm --filter @ai-hq/web build",
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",
-    "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "test": "vitest run --maxWorkers=50%",
+    "test:coverage": "vitest run --coverage --maxWorkers=50%",
     "e2e": "pnpm --filter @ai-hq/web e2e",
     "format": "prettier --write ."
   },

@@ -47,6 +47,13 @@ export function AgentPanel({ store = officeStore }: { store?: OfficeStore }) {
       >
         Editar
       </button>
+      <button
+        type="button"
+        onClick={() => store.getState().openContext(profile.id)}
+        className="mt-3 ml-2 rounded-md border border-slate-600 px-3 py-1 text-sm hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none"
+      >
+        Ver contexto
+      </button>
       {debug ? (
         <div
           role="group"

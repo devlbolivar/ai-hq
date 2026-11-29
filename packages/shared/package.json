@@ -7,6 +7,11 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run --project shared --root ../.."
+  },
+  "dependencies": {
+    "@ai-hq/domain": "workspace:*",
+    "zod": "^4.6.7"
   }
 }

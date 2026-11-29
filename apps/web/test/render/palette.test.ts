@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { AGENT_COLORS, type ObjectKind, type SocialNetwork } from '@ai-hq/domain';
-import { kindColors, networkStyles, shade, theme, toCss } from '../../src/render/palette';
+import {
+  kindColors,
+  NETWORK_COLORS,
+  networkStyles,
+  shade,
+  theme,
+  toCss,
+} from '../../src/render/palette';
 
 const NETWORKS: readonly SocialNetwork[] = ['instagram', 'tiktok', 'youtube', 'linkedin', 'x'];
 const KINDS: readonly ObjectKind[] = [
@@ -75,6 +82,34 @@ describe('agent colors vs network colors (research R3)', () => {
           `${agent.id} vs ${network}`,
         ).toBeGreaterThanOrEqual(60);
       }
+    }
+  });
+});
+
+describe('NETWORK_COLORS (003, FR-012)', () => {
+  const rgb = (css: string) => {
+    const n = Number.parseInt(css.slice(1), 16);
+    return [(n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff] as const;
+  };
+  const distance = (a: string, b: string) => {
+    const [ar, ag, ab] = rgb(a);
+    const [br, bg, bb] = rgb(b);
+    return Math.hypot(ar - br, ag - bg, ab - bb);
+  };
+
+  it('gives each of the 5 networks a CSS color equal to its office screen color', () => {
+    expect(Object.keys(NETWORK_COLORS).sort()).toEqual([...NETWORKS].sort());
+    for (const network of NETWORKS) {
+      expect(NETWORK_COLORS[network]).toMatch(/^#[0-9a-f]{6}$/);
+      expect(NETWORK_COLORS[network]).toBe(toCss(networkStyles[network].color));
+    }
+  });
+
+  it('keeps the network colors clearly apart from each other and from the agent palette', () => {
+    const colors = NETWORKS.map((n) => NETWORK_COLORS[n]);
+    for (const [i, a] of colors.entries()) {
+      for (const b of colors.slice(i + 1)) expect(distance(a, b)).toBeGreaterThan(40);
+      for (const agent of AGENT_COLORS) expect(distance(a, toCss(agent.hex))).toBeGreaterThan(40);
     }
   });
 });

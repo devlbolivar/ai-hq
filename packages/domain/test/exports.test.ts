@@ -114,3 +114,40 @@ describe('@ai-hq/domain agent exports (002 contracts/domain-api.md)', () => {
     expect(domain.marketingTeam).toHaveLength(6);
   });
 });
+
+const BRAND_FUNCTIONS = [
+  'normalizeBrandKit',
+  'normalizeHandle',
+  'isCanonical',
+  'validateBrandKit',
+  'bannedWordWarnings',
+  'urlKey',
+  'evaluateCompleteness',
+  'missingLabels',
+  'firstMissingField',
+  'buildBrandBlock',
+  'buildAgentContext',
+  'canGenerate',
+  'generationMissing',
+] as const;
+
+const BRAND_CONSTANTS = [
+  'NETWORKS',
+  'NETWORK_FORMATS',
+  'FORMAT_LABELS',
+  'LANGUAGES',
+  'OBJECTIVES',
+  'BRAND_LIMITS',
+  'EMPTY_BRAND_KIT',
+] as const;
+
+describe('@ai-hq/domain brand kit exports (003 contracts/domain-api.md)', () => {
+  it.each(BRAND_FUNCTIONS)('exports %s', (name) => {
+    expect(typeof (domain as Record<string, unknown>)[name]).toBe('function');
+  });
+
+  it.each(BRAND_CONSTANTS)('exports %s', (name) => {
+    expect(domain).toHaveProperty(name);
+    expect(typeof (domain as Record<string, unknown>)[name]).toBe('object');
+  });
+});

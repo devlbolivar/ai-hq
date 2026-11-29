@@ -37,3 +37,24 @@ export * from './agents/autonomy';
 export * from './agents/simulation';
 export * from './agents/orders';
 export { centerOn } from './camera/follow';
+// 003 brand kit (contracts/domain-api.md); the field label tables stay internal.
+export type * from './brand/types';
+export type { NetworkEntry } from './brand/catalog';
+export {
+  BRAND_LIMITS,
+  EMPTY_BRAND_KIT,
+  FORMAT_LABELS,
+  LANGUAGES,
+  NETWORK_FORMATS,
+  NETWORKS,
+  OBJECTIVES,
+} from './brand/catalog';
+export { isCanonical, normalizeBrandKit, normalizeHandle } from './brand/normalize';
+export { bannedWordWarnings, urlKey, validateBrandKit } from './brand/validate';
+export { evaluateCompleteness, firstMissingField, missingLabels } from './brand/completeness';
+export {
+  buildAgentContext,
+  buildBrandBlock,
+  canGenerate,
+  generationMissing,
+} from './brand/context';

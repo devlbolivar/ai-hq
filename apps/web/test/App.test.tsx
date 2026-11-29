@@ -12,4 +12,12 @@ describe('App', () => {
     render(<App />);
     expect(screen.getByRole('heading', { name: 'AI HQ — Marketing' })).toBeTruthy();
   });
+
+  it('shows the "Brand kit" button in the bottom-right column, above "Recentrar" (003, FR-030)', () => {
+    render(<App />);
+    const button = screen.getByRole('button', { name: 'Brand kit' });
+    const column = button.closest('[data-testid="brand-kit-column"]');
+    expect(column).toBeTruthy();
+    expect(column!.className).toContain('right-4');
+  });
 });
