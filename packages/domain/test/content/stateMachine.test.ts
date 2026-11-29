@@ -342,6 +342,8 @@ it.each([
   'https://example.com:65536',
   'https://[xyz]',
   'https://256.1.0.1',
+  'https://[::ffff:192.00.2.1]/',
+  'https://[::ffff:256.0.2.1]/',
   'https://a.co/' + 'a'.repeat(2040),
 ])('rejects invalid publication URL %s', (url) => {
   reject(fixture('approved'), { ...commands.publish, url }, 'invalid_url');
