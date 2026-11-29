@@ -18,6 +18,7 @@ import {
   type StoredState,
 } from '@ai-hq/shared';
 import { ApiError, parseBody, request } from './client';
+import { TASKS_QUERY_KEY } from './contentTasks';
 
 export const BRAND_KIT_QUERY_KEY = ['brand-kit'] as const;
 
@@ -158,6 +159,7 @@ export type ImportResult =
 
 export function useImport() {
   const writeToCache = useWriteToCache();
+  const client = useQueryClient();
   return useMutation({
     mutationFn: async (text: string): Promise<ImportResult> => {
       const response = await request('/api/import', {
@@ -175,7 +177,13 @@ export function useImport() {
       };
     },
     onSuccess: async (result) => {
-      if (result.ok && result.brandKit) await writeToCache({ ok: true, state: result.brandKit });
+      if (!result.ok) return;
+      if (result.brandKit) await writeToCache({ ok: true, state: result.brandKit });
+      if (result.contentTasks) {
+        // The imported tasks replace the whole list (004, FR-040).
+        await client.cancelQueries({ queryKey: TASKS_QUERY_KEY });
+        client.setQueryData(TASKS_QUERY_KEY, result.contentTasks);
+      }
     },
   });
 }

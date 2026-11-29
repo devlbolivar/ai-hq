@@ -223,8 +223,8 @@ la versión anterior" (US6).
 
 **Goal**: el botón "Importar JSON" de la 003 entiende el sobre v2 y confirma por secciones.
 
-- [ ] T073 RED: tests in `apps/web/test/ui/brandKit/exchange.test.tsx` — "Exportar JSON" saves compact JSON (no indentation; ui-contract "Import/export"); files up to 32 MiB accepted and larger rejected before reading; v1 file → "¿Sustituir el brand kit actual?"; v2 with tasks only → "¿Sustituir todas las tareas (n)?"; both → combined message; after import both queries refresh; parse errors listed without confirmation (FR-040; ui-contract "Import/export")
-- [ ] T074 GREEN: update `apps/web/src/ui/brandKit/exchange.ts`, `apps/web/src/ui/brandKit/ImportJsonButton.tsx` and `useImport` for the v2 response
+- [x] T073 RED: tests in `apps/web/test/ui/brandKit/exchange.test.tsx` — "Exportar JSON" saves compact JSON (no indentation; ui-contract "Import/export"); files up to 32 MiB accepted and larger rejected before reading; v1 file → "¿Sustituir el brand kit actual?"; v2 with tasks only → "¿Sustituir todas las tareas (n)?"; both → combined message; after import both queries refresh; parse errors listed without confirmation (FR-040; ui-contract "Import/export")
+- [x] T074 GREEN: update `apps/web/src/ui/brandKit/exchange.ts`, `apps/web/src/ui/brandKit/ImportJsonButton.tsx` and `useImport` for the v2 response
 - [ ] T075 E2E in `apps/web/e2e/content.spec.ts`: export (file has `version: 2`, `brandKit` and `contentTasks`), delete a task, import the file → the task is back; a drafting task imported comes back "Bloqueada" with "Reintentar" (FR-041); importing a 003 v1 export keeps the tasks (PROMPT e2e 3 together with the reload checks of T052/T061)
 
 ---

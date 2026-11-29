@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { useImport, type StoredState } from '../../api/brandKit';
 import { ConfirmDialog } from './ConfirmDialog';
-import { checkImportFile } from './exchange';
+import { checkImportFile, replaceQuestion, type ImportSections } from './exchange';
 import { issueText } from './issues';
 import { BUTTON } from './styles';
 
@@ -16,7 +16,7 @@ interface ImportJsonButtonProps {
 
 type Outcome =
   | { readonly kind: 'idle' }
-  | { readonly kind: 'imported' }
+  | { readonly kind: 'imported'; readonly text: string }
   | { readonly kind: 'errors'; readonly errors: readonly string[] };
 
 /** "Importar JSON": file picker, browser check, confirmation and import (US5, FR-028). */
@@ -29,7 +29,7 @@ export function ImportJsonButton({
   const input = useRef<HTMLInputElement>(null);
   const importing = useImport();
   const mutating = useIsMutating();
-  const [pending, setPending] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ text: string; sections: ImportSections } | null>(null);
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
 
   const pick = async (file: File | undefined) => {
@@ -38,18 +38,28 @@ export function ImportJsonButton({
     const check = await checkImportFile(file);
     if (check.ok) {
       setOutcome({ kind: 'idle' });
-      setPending(check.text);
+      setPending({ text: check.text, sections: check.sections });
     } else setOutcome({ kind: 'errors', errors: check.errors });
   };
 
   const confirm = async () => {
-    const text = pending;
+    const file = pending;
     setPending(null);
-    if (text === null) return;
+    if (file === null) return;
     try {
-      const result = await importing.mutateAsync(text);
+      const result = await importing.mutateAsync(file.text);
       if (result.ok) {
-        setOutcome({ kind: 'imported' });
+        const kit = result.imported.includes('brandKit');
+        const tasks = result.imported.includes('contentTasks');
+        setOutcome({
+          kind: 'imported',
+          text:
+            kit && tasks
+              ? 'Brand kit y tareas importados'
+              : tasks
+                ? 'Tareas importadas'
+                : 'Brand kit importado',
+        });
         if (result.brandKit) onImported?.(result.brandKit);
       } else setOutcome({ kind: 'errors', errors: result.issues.map(issueText) });
     } catch {
@@ -78,7 +88,7 @@ export function ImportJsonButton({
       />
       {outcome.kind === 'imported' ? (
         <span role="status" className="text-sm text-emerald-300">
-          Brand kit importado
+          {outcome.text}
         </span>
       ) : null}
       {outcome.kind === 'errors' ? (
@@ -90,9 +100,11 @@ export function ImportJsonButton({
       ) : null}
       {pending !== null ? (
         <ConfirmDialog
-          message="¿Sustituir el brand kit actual?"
+          message={replaceQuestion(pending.sections)}
           detail={
-            dirty ? 'Hay cambios sin guardar en el formulario que se descartarán.' : undefined
+            dirty && pending.sections.brandKit
+              ? 'Hay cambios sin guardar en el formulario que se descartarán.'
+              : undefined
           }
           onConfirm={() => void confirm()}
           onCancel={() => setPending(null)}
