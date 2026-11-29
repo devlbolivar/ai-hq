@@ -55,8 +55,12 @@ const hostLabel = /^[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?$/u;
 function isIpv6(address: string): boolean {
   const normalized = address.replace(
     /(^|:)((?:\d{1,3}\.){3}\d{1,3})$/u,
-    (match, prefix: string, tail: string) =>
-      tail.split('.').every((part) => Number(part) <= 255) ? prefix + '0:0' : match,
+    (match, prefix: string, tail: string) => {
+      const valid = tail
+        .split('.')
+        .every((part) => (part === '0' || !part.startsWith('0')) && Number(part) <= 255);
+      return valid ? prefix + '0:0' : match;
+    },
   );
   const sides = normalized.split('::');
   if (sides.length > 2) return false;
