@@ -66,8 +66,10 @@ function directDrafting(
   }
 
   if (!atWork(agent)) {
-    // A debug order drives the agent: it wins until it ends (spec, "Agente desviado").
-    if (available(agent)) order(WORK);
+    // A debug order drives the agent: it wins until it ends (spec, "Agente desviado"). Our own
+    // presentation does not: changes requested while presenting send it back to work.
+    const presentingForUs = phase?.kind === 'presenting' && atWhiteboard(agent);
+    if (available(agent) || presentingForUs) order(WORK);
     if (phase?.kind !== 'to_desk') setPhase({ kind: 'to_desk' });
     return;
   }
@@ -155,6 +157,10 @@ export function directTasks(input: DirectorInput): DirectorAction[] {
     } else if (task.status === 'review') {
       if (agent) directReview(task, agent, phase, draftingAgents, input.elapsedMs, out);
     } else if (phase) {
+      // Approved, rejected or deleted mid-presentation: the agent must not stay forced there.
+      if (phase.kind === 'presenting' && agent && atWhiteboard(agent)) {
+        out.push({ type: 'order', agentId: agent.id, order: RELEASE });
+      }
       out.push({ type: 'phase', taskId: task.id, phase: null });
     }
   }
