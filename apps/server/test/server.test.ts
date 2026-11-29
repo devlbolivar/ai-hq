@@ -1,16 +1,22 @@
+import { randomUUID } from 'node:crypto';
 import { createServer, IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 import { serve } from '@hono/node-server';
-import { aiHqExportSchema } from '@ai-hq/shared';
+import { aiHqExportSchema, taskEnvelopeSchema } from '@ai-hq/shared';
 import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase } from '../src/db/client';
 import { startServer } from '../src/server';
+import { input, now, readyKit, taskId } from './contentFixtures';
 
 vi.mock('@hono/node-server', { spy: true });
+vi.mock('node:crypto', { spy: true });
 vi.mock('../src/db/client', { spy: true });
 
-afterEach(() => vi.resetAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.resetAllMocks();
+});
 
 function trackDatabase() {
   const database = openDatabase(':memory:');
@@ -38,6 +44,10 @@ describe('startServer', () => {
   });
 
   it('reports the bound port and closes the adapter and database once', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
+    const id = taskId(1) as ReturnType<typeof randomUUID>;
+    vi.mocked(randomUUID).mockReturnValueOnce(id);
     const database = trackDatabase();
     const listener = createServer();
     vi.spyOn(listener, 'address').mockReturnValue({
@@ -61,14 +71,52 @@ describe('startServer', () => {
     );
     const options = vi.mocked(serve).mock.lastCall?.[0];
     if (!options) throw new Error('Expected the server adapter to receive the app');
-    const incoming = new IncomingMessage(new Socket());
-    const response = await options.fetch(new Request('http://localhost/api/export'), {
-      incoming,
-      outgoing: new ServerResponse(incoming),
+    async function request(path: string, init?: RequestInit) {
+      if (!options) throw new Error('Expected the server adapter to receive the app');
+      const incoming = new IncomingMessage(new Socket());
+      const response = await options.fetch(new Request('http://localhost/api/' + path, init), {
+        incoming,
+        outgoing: new ServerResponse(incoming),
+      });
+      if (!(response instanceof Response)) throw new Error('Expected a fetch response');
+      return response;
+    }
+    const json = (method: string, value: unknown) => ({
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(value),
     });
-    if (!(response instanceof Response)) throw new Error('Expected a fetch response');
+    const tasks = await request('tasks');
+    expect(tasks.status).toBe(200);
+    expect(await tasks.json()).toEqual({ tasks: [] });
+
+    const response = await request('export');
     expect(response.status).toBe(200);
     expect(aiHqExportSchema.safeParse(await response.json()).success).toBe(true);
+
+    expect((await request('brand-kit', json('PUT', readyKit))).status).toBe(200);
+    const created = await request('tasks', json('POST', input));
+    expect(created.status).toBe(201);
+    const { task } = taskEnvelopeSchema.parse(await created.json());
+    expect(task.id).toBe(id);
+    expect(task.createdAt).toBe(now);
+    const path = 'tasks/' + task.id;
+    expect(
+      (
+        await request(
+          path + '/assign',
+          json('POST', {
+            agentId: 'copywriter',
+            expectedRevision: 1,
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    const produced = await request(path + '/produce', json('POST', { expectedRevision: 2 }));
+    expect(produced.status).toBe(200);
+    expect(taskEnvelopeSchema.parse(await produced.json()).task.outputs).toMatchObject([
+      { source: 'simulated', version: 1 },
+    ]);
     expect(database.close).not.toHaveBeenCalled();
     await Promise.all([server.close(), server.close()]);
     expect(shutdown).toHaveBeenCalledOnce();
