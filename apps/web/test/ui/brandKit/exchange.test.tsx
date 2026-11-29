@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { IMPORT_MAX_BYTES } from '@ai-hq/shared';
 import { createOfficeStore } from '../../../src/state/store';
 import { BrandKitButton } from '../../../src/ui/brandKit/BrandKitButton';
 import { BrandKitDialog } from '../../../src/ui/brandKit/BrandKitDialog';
@@ -10,11 +11,12 @@ import { server } from '../../msw/server';
 import { renderWithClient } from '../../renderWithClient';
 import { COMPLETE_KIT, INCOMPLETE_KIT, storedState } from '../../fixtures/brandKit';
 
+// The server exports v2 (004, FR-040); a file with an empty task list still only touches the kit.
 const EXPORT = {
   format: 'ai-hq-export',
-  version: 1,
+  version: 2,
   exportedAt: '2026-11-28T10:00:00.000Z',
-  sections: { brandKit: COMPLETE_KIT },
+  sections: { brandKit: COMPLETE_KIT, contentTasks: [] },
 };
 
 let downloads: { name: string; type: string }[] = [];
@@ -51,8 +53,9 @@ function fakeServer(initial: unknown) {
       posts.push(await request.text());
       current = storedState(COMPLETE_KIT);
       return HttpResponse.json({
-        imported: ['brandKit'],
-        state: current as Record<string, unknown>,
+        imported: ['brandKit', 'contentTasks'],
+        brandKit: current as Record<string, unknown>,
+        contentTasks: [],
       });
     }),
   );
@@ -99,15 +102,15 @@ describe('Exportar JSON (US5-1, US5-2, FR-027)', () => {
 });
 
 describe('Importar JSON (US5-3–US5-6, FR-028, FR-029)', () => {
-  it('rejects a file over 1 MB before reading it', async () => {
+  it('rejects a file over 32 MiB before reading it (004, FR-040a)', async () => {
     const posts = fakeServer(storedState(INCOMPLETE_KIT));
     const { user } = await openForm();
     const big = jsonFile('x');
-    Object.defineProperty(big, 'size', { value: 1_048_577 });
+    Object.defineProperty(big, 'size', { value: IMPORT_MAX_BYTES + 1 });
     const read = vi.spyOn(big, 'text');
     await user.upload(fileInput(), big);
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText('Archivo demasiado grande (máximo 1 MB)')).toBeTruthy();
+    expect(within(alert).getByText('Archivo demasiado grande (máximo 32 MB)')).toBeTruthy();
     expect(read).not.toHaveBeenCalled();
     expect(posts).toEqual([]);
   });
