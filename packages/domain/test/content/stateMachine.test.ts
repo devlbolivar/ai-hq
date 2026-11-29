@@ -480,3 +480,32 @@ it('does not mutate commands, task collections, or the injected context', () => 
   expect(newId).toHaveBeenCalledTimes(1);
   expect(JSON.stringify({ task, command })).toBe(snapshot);
 });
+
+it('validates platform-dependent draft fields before recording a version', () => {
+  const drafting = { ...fixture('drafting'), format: 'video' } as const;
+  const content = {
+    kind: 'video',
+    title: 'Solo en YouTube',
+    hook: 'Árboles',
+    beats: ['Bosque'],
+    cta: 'Comenta',
+    aspectRatio: '16:9',
+    durationSec: 30,
+    caption: 'Sombras',
+    hashtags: [],
+  } as const;
+  const command = { ...commands.produce, draft: { content, notes: [] } };
+  reject(drafting, command, 'invalid_draft');
+  expect(success({ ...drafting, platform: 'youtube' }, command).outputs[0]?.content).toEqual(
+    content,
+  );
+});
+
+it('rejects an invalid IPv4 group embedded inside an IPv6 publication URL', () => {
+  reject(
+    fixture('approved'),
+    { ...commands.publish, url: 'https://[::ffff:1111.0.0.1]/' },
+    'invalid_url',
+  );
+  reject(fixture('approved'), { ...commands.publish, url: 'https://[1::2::3]/' }, 'invalid_url');
+});

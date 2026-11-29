@@ -326,3 +326,95 @@ it('requires versions, schedules and publications in the corresponding states', 
   }
   expect(validateStoredTask(null)[0]?.path).toEqual([]);
 });
+
+it('reports malformed stored fields without throwing', () => {
+  const malformed = {
+    ...review,
+    title: 42,
+    dueDate: {},
+    tags: [123],
+    status: 'extra',
+    outputs: false,
+  };
+  expect(validateStoredTask(malformed).map(({ path }) => path)).toEqual([
+    ['title'],
+    ['outputs'],
+    ['dueDate'],
+    ['status'],
+    ['tags'],
+  ]);
+  const nested = {
+    ...review,
+    outputs: [null],
+    feedback: [null],
+    handoffs: [null],
+    history: [null],
+  };
+  expect(validateStoredTask(nested).map(({ path }) => path)).toEqual([
+    ['outputs', 0],
+    ['feedback', 0],
+    ['handoffs', 0],
+    ['history', 0],
+    ['history'],
+  ]);
+  expect(
+    validateStoredTask({
+      ...review,
+      outputs: [{ ...draft, agentId: 'extra', violations: null }],
+    }).map(({ path }) => path),
+  ).toEqual([
+    ['outputs', 0],
+    ['outputs', 0, 'violations'],
+  ]);
+});
+
+it('validates feedback and handoff metadata and allows a valid imported block', () => {
+  const invalid = {
+    ...review,
+    feedback: [{ id, version: 1, at: now, kind: 'changes_requested', text: '' }],
+    handoffs: [
+      {
+        id,
+        fromVersion: 1,
+        at: now,
+        fromAgentId: 'copywriter',
+        toAgentId: 'copywriter',
+        note: ' sin recortar',
+      },
+    ],
+  };
+  expect(validateStoredTask(invalid).map(({ path }) => path)).toEqual([
+    ['feedback', 0, 'text'],
+    ['handoffs', 0, 'note'],
+    ['handoffs', 0],
+  ]);
+  const drafting = {
+    ...review,
+    status: 'drafting',
+    history: [...review.history, { from: 'review', to: 'drafting', at: now }],
+    blocked: { reason: 'imported', at: now, missing: [] },
+  } as const;
+  expect(validateStoredTask(drafting)).toEqual([]);
+  expect(
+    validateStoredTask({
+      ...drafting,
+      blocked: { ...drafting.blocked, missing: ['brand.niche'] },
+    })[0]?.path,
+  ).toEqual(['blocked']);
+});
+
+it('requires stored video titles to be empty outside YouTube', () => {
+  const content = {
+    kind: 'video',
+    title: 'Solo en YouTube',
+    hook: 'Árboles',
+    beats: ['Bosque'],
+    cta: 'Comenta',
+    aspectRatio: '16:9',
+    durationSec: 30,
+    caption: 'Sombras',
+    hashtags: [],
+  } as const;
+  const task = { ...review, platform: 'x', format: 'video', outputs: [{ ...draft, content }] };
+  expect(validateStoredTask(task)[0]?.path).toEqual(['outputs', 0, 'content', 'title']);
+});

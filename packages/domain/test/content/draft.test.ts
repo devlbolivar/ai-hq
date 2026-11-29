@@ -258,3 +258,43 @@ it('uses ellipsis for long text while keeping the video hook title and its draft
   expect(validateDraftOutput('video', content)).toEqual([]);
   expect(checkDraft('x', 'video', content)).toEqual([]);
 });
+
+it('measures Unicode hashtag words in graphemes and requires stored text to be trimmed', () => {
+  const decomposed = 'e\u0301'.repeat(100);
+  expect(validateDraftOutput('post', { ...post, hashtags: ['#' + decomposed] })).toEqual([]);
+  expect(
+    validateDraftOutput('post', { ...post, hashtags: ['#' + decomposed + 'a'] })[0]?.path,
+  ).toEqual(['hashtags', 0]);
+  expect(validateDraftOutput('post', { ...post, text: ' Hola ' })[0]?.path).toEqual(['text']);
+  expect(validateDraftNotes([' Hola '])[0]?.path).toEqual(['notes', 0]);
+});
+
+it('preserves literal feedback and notes when escaping the handoff excerpt would exhaust its byte budget', () => {
+  const feedback = 'Feedback ' + '\u0000'.repeat(991);
+  const note = 'Nota ' + '\u0001'.repeat(995);
+  const previous = { ...post, text: 'Inicio ' + '\u0002'.repeat(850) };
+  const { notes } = buildProvisionalDraft({
+    ...request,
+    previous,
+    feedback: [feedback],
+    handoff: { fromVersion: 2, fromAgentName: 'Copywriter', note },
+  });
+  expect(notes[1]).toMatch(/^Parte de la versión 2 de Copywriter: Inicio .*…$/u);
+  expect(notes.slice(2)).toEqual(['Nota: ' + note, 'Cambios aplicados: ' + feedback]);
+  expect(validateDraftNotes(notes)).toEqual([]);
+});
+
+it.each([
+  [{ kind: 'thread', posts: ['Primera\nSegunda'], hashtags: [] }, 'Primera'],
+  [{ ...carousel, slides: [{ title: '', body: 'Cuerpo' }] }, 'Cuerpo'],
+  [{ ...video, title: 'Título' }, 'Título'],
+  [video, 'Hola'],
+  [null, ''],
+] as const)('takes the first available line from the handoff draft %j', (previous, opening) => {
+  const { notes } = buildProvisionalDraft({
+    ...request,
+    previous,
+    handoff: { fromVersion: 1, fromAgentName: 'Copywriter', note: '' },
+  });
+  expect(notes[1]).toBe('Parte de la versión 1 de Copywriter:' + (opening ? ' ' + opening : ''));
+});
