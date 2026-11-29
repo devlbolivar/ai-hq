@@ -10,6 +10,8 @@ import { GenerationNotice } from '../../../src/ui/brandKit/GenerationNotice';
 import { server } from '../../msw/server';
 import { renderWithClient } from '../../renderWithClient';
 import { COMPLETE_KIT, INCOMPLETE_KIT, storedState } from '../../fixtures/brandKit';
+import { makeTask } from '../../fixtures/contentTasks';
+import { TASKS_QUERY_KEY, type TaskEnvelope } from '../../../src/api/contentTasks';
 
 // The server exports v2 (004, FR-040); a file with an empty task list still only touches the kit.
 const EXPORT = {
@@ -17,6 +19,14 @@ const EXPORT = {
   version: 2,
   exportedAt: '2026-11-28T10:00:00.000Z',
   sections: { brandKit: COMPLETE_KIT, contentTasks: [] },
+};
+
+/** A 003 file (v1): only the brand kit. */
+const EXPORT_V1 = {
+  format: 'ai-hq-export',
+  version: 1,
+  exportedAt: '2026-11-28T10:00:00.000Z',
+  sections: { brandKit: COMPLETE_KIT },
 };
 
 let downloads: { name: string; type: string }[] = [];
@@ -63,7 +73,7 @@ function fakeServer(initial: unknown) {
 }
 
 async function openForm(store = newStore()) {
-  renderWithClient(
+  const { client } = renderWithClient(
     <>
       <GenerationNotice store={store} />
       <BrandKitButton store={store} />
@@ -73,7 +83,7 @@ async function openForm(store = newStore()) {
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: 'Brand kit' }));
   await screen.findByRole('textbox', { name: 'Nicho' });
-  return { store, user };
+  return { store, user, client };
 }
 
 const fileInput = () => document.querySelector<HTMLInputElement>('input[type="file"]')!;
@@ -142,7 +152,7 @@ describe('Importar JSON (US5-3–US5-6, FR-028, FR-029)', () => {
     const posts = fakeServer(storedState(INCOMPLETE_KIT));
     const { user } = await openForm();
     await user.type(screen.getByRole('textbox', { name: 'Audiencia' }), 'borrador');
-    await user.upload(fileInput(), jsonFile(JSON.stringify(EXPORT)));
+    await user.upload(fileInput(), jsonFile(JSON.stringify(EXPORT_V1)));
     const confirm = await screen.findByRole('alertdialog', {
       name: '¿Sustituir el brand kit actual?',
     });
@@ -163,7 +173,7 @@ describe('Importar JSON (US5-3–US5-6, FR-028, FR-029)', () => {
   it('cancelling the confirmation changes nothing', async () => {
     const posts = fakeServer(storedState(INCOMPLETE_KIT));
     const { user } = await openForm();
-    await user.upload(fileInput(), jsonFile(JSON.stringify(EXPORT)));
+    await user.upload(fileInput(), jsonFile(JSON.stringify(EXPORT_V1)));
     const confirm = await screen.findByRole('alertdialog', {
       name: '¿Sustituir el brand kit actual?',
     });
@@ -195,7 +205,7 @@ describe('Importar JSON (US5-3–US5-6, FR-028, FR-029)', () => {
       ),
     );
     const { user } = await openForm();
-    await user.upload(fileInput(), jsonFile(JSON.stringify(EXPORT)));
+    await user.upload(fileInput(), jsonFile(JSON.stringify(EXPORT_V1)));
     await user.click(await screen.findByRole('button', { name: 'Confirmar' }));
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByText('Nicho: máximo 120 caracteres.')).toBeTruthy();
@@ -215,12 +225,66 @@ describe('Importar JSON (US5-3–US5-6, FR-028, FR-029)', () => {
     expect(within(notice).getByRole('button', { name: 'Importar JSON' })).toBeTruthy();
     await user.upload(
       notice.querySelector<HTMLInputElement>('input[type="file"]')!,
-      jsonFile(JSON.stringify(EXPORT)),
+      jsonFile(JSON.stringify(EXPORT_V1)),
     );
     await user.click(await screen.findByRole('button', { name: 'Confirmar' }));
     await waitFor(() =>
       expect(screen.queryByRole('region', { name: 'Generación bloqueada' })).toBeNull(),
     );
     expect(posts).toHaveLength(1);
+  });
+});
+
+describe('export/import v2 (004, FR-040, ui-contract "Import/export")', () => {
+  const task = makeTask('brief', { id: 't1', title: 'Importada' });
+  const v2 = (sections: Record<string, unknown>) =>
+    JSON.stringify({ format: 'ai-hq-export', version: 2, exportedAt: EXPORT.exportedAt, sections });
+
+  it('"Exportar JSON" saves compact JSON (no indentation, FR-040a)', async () => {
+    fakeServer(storedState(COMPLETE_KIT));
+    let saved: Blob | null = null;
+    URL.createObjectURL = vi.fn((blob: Blob) => {
+      saved = blob;
+      return 'blob:export';
+    });
+    const { user } = await openForm();
+    await user.click(screen.getByRole('button', { name: 'Exportar JSON' }));
+    await waitFor(() => expect(saved).not.toBeNull());
+    const text = await saved!.text();
+    expect(text).toBe(JSON.stringify(JSON.parse(text)));
+    expect(text).not.toContain('\n');
+  });
+
+  it.each([
+    [{ contentTasks: [{ task }] }, '¿Sustituir todas las tareas (1)?'],
+    [
+      { brandKit: COMPLETE_KIT, contentTasks: [{ task }, { task: { ...task, id: 't2' } }] },
+      '¿Sustituir el brand kit y todas las tareas (2)?',
+    ],
+    [{ brandKit: COMPLETE_KIT }, '¿Sustituir el brand kit actual?'],
+  ])('asks what will be replaced (%#)', async (sections, message) => {
+    fakeServer(storedState(COMPLETE_KIT));
+    const { user } = await openForm();
+    await user.upload(fileInput(), jsonFile(v2(sections)));
+    expect(await screen.findByRole('alertdialog', { name: message })).toBeTruthy();
+  });
+
+  it('after importing tasks the task list is refreshed', async () => {
+    fakeServer(storedState(COMPLETE_KIT));
+    server.use(
+      http.post('/api/import', () =>
+        HttpResponse.json({ imported: ['contentTasks'], contentTasks: [{ task, revision: 1 }] }),
+      ),
+    );
+    const { user, client } = await openForm();
+    client.setQueryData(TASKS_QUERY_KEY, []);
+    await user.upload(fileInput(), jsonFile(v2({ contentTasks: [{ task }] })));
+    await user.click(await screen.findByRole('button', { name: 'Confirmar' }));
+    expect(await screen.findByText('Tareas importadas')).toBeTruthy();
+    await waitFor(() =>
+      expect(client.getQueryData<TaskEnvelope[]>(TASKS_QUERY_KEY)?.map((e) => e.task.id)).toEqual([
+        't1',
+      ]),
+    );
   });
 });
