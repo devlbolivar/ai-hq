@@ -239,6 +239,31 @@ it('accepts canonical tasks and preserves recorded violations from older rules',
   }
 });
 
+it('preserves historical ratio violations with textual measurements', () => {
+  const violation = {
+    rule: 'aspect_ratio',
+    field: 'aspectRatio',
+    actual: '9:16',
+    limit: '4:5, 1:1',
+    message: 'Proporción fuera de la regla anterior.',
+  };
+  const withViolation = (actual: string | number) => ({
+    ...review,
+    outputs: [{ ...draft, violations: [{ ...violation, actual }] }],
+  });
+  expect(validateStoredTask(withViolation(violation.actual))).toEqual([]);
+  expect(validateStoredTask(withViolation(' '))).toEqual([
+    expect.objectContaining({ path: ['outputs', 0, 'violations', 0], code: 'invalid_task' }),
+  ]);
+});
+
+it('requires a valid stored due date even when the date parses after trimming', () => {
+  expect(validateStoredTask({ ...review, dueDate: '2026-04-30' })).toEqual([]);
+  expect(validateStoredTask({ ...review, dueDate: ' 2026-04-30 ' })).toEqual([
+    expect.objectContaining({ path: ['dueDate'], code: 'invalid_task' }),
+  ]);
+});
+
 const invalidStored: readonly [Partial<ContentTask>, readonly (string | number)[]][] = [
   [{ platform: 'tiktok' }, ['format']],
   [{ brief: '' }, ['status']],
@@ -401,6 +426,30 @@ it('validates feedback and handoff metadata and allows a valid imported block', 
       blocked: { ...drafting.blocked, missing: ['brand.niche'] },
     })[0]?.path,
   ).toEqual(['blocked']);
+});
+
+it('accepts saved feedback and handoff decisions and reports invalid metadata at their indexes', () => {
+  const feedback = { kind: 'changes_requested', id, at: now, text: 'Otra idea', version: 1 };
+  const handoff = {
+    id,
+    at: now,
+    fromAgentId: 'copywriter',
+    toAgentId: 'designer',
+    fromVersion: 1,
+    note: '',
+  };
+  expect(validateStoredTask({ ...review, feedback: [feedback] })).toEqual([]);
+  expect(validateStoredTask({ ...review, handoffs: [handoff] })).toEqual([]);
+  expect(
+    validateStoredTask({
+      ...review,
+      feedback: [{ ...feedback, at: null }],
+      handoffs: [{ ...handoff, id: '' }],
+    }),
+  ).toEqual([
+    expect.objectContaining({ path: ['feedback', 0], code: 'invalid_task' }),
+    expect.objectContaining({ path: ['handoffs', 0], code: 'invalid_task' }),
+  ]);
 });
 
 it('requires stored video titles to be empty outside YouTube', () => {

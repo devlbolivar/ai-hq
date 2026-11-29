@@ -287,6 +287,7 @@ it('preserves literal feedback and notes when escaping the handoff excerpt would
 it.each([
   [{ kind: 'thread', posts: ['Primera\nSegunda'], hashtags: [] }, 'Primera'],
   [{ ...carousel, slides: [{ title: '', body: 'Cuerpo' }] }, 'Cuerpo'],
+  [{ ...carousel, caption: 'Texto de portada\nSegundo párrafo' }, 'Texto de portada'],
   [{ ...video, title: 'Título' }, 'Título'],
   [video, 'Hola'],
   [null, ''],
@@ -297,4 +298,16 @@ it.each([
     handoff: { fromVersion: 1, fromAgentName: 'Copywriter', note: '' },
   });
   expect(notes[1]).toBe('Parte de la versión 1 de Copywriter:' + (opening ? ' ' + opening : ''));
+});
+
+it('adds no generated hashtags when the Instagram caption already has five', () => {
+  const { content } = buildProvisionalDraft({
+    ...request,
+    task: { ...request.task, brief: 'Usa #agua #luz #cielo #mar #bosque' },
+  });
+  expect(content).toMatchObject({
+    caption: expect.stringContaining('#agua #luz #cielo #mar #bosque'),
+    hashtags: [],
+  });
+  expect(checkDraft('instagram', 'reel', content)).toEqual([]);
 });
