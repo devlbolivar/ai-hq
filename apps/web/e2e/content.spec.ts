@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { formatForClipboard, type ContentTask } from '@ai-hq/domain';
 import { FULL_KIT, putBrandKit } from './support/brandKit';
 import {
   cardOf,
@@ -327,4 +328,56 @@ test('US4: drag cards between columns and move one with the keyboard', async ({ 
   const confirm = page.getByRole('alertdialog', { name: '¿Rechazar la tarea?' });
   await confirm.getByRole('button', { name: 'Rechazar' }).click();
   await expect.poll(async () => (await taskByTitle(page, title)).status).toBe('rejected');
+});
+
+test('US5: copy, export, schedule and publish the approved task (PROMPT e2e 1)', async ({
+  page,
+  request,
+}) => {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openOffice(page);
+  await page.keyboard.press('b');
+  const title = 'Reel de lanzamiento';
+  await cardOf(page, title).getByRole('button', { name: title, exact: true }).click();
+  const dialog = detail(page, title);
+
+  await dialog.getByRole('button', { name: 'Copiar' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('Copiado');
+  const { tasks } = (await (await request.get('/api/tasks')).json()) as {
+    tasks: { task: ContentTask }[];
+  };
+  const approved = tasks.find((e) => e.task.title === title)!.task;
+  const expected = formatForClipboard(approved);
+  expect(expected.ok).toBe(true);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    expected.ok ? expected.text : '',
+  );
+
+  const downloading = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Exportar .md' }).click();
+  const file = await downloading;
+  expect(file.suggestedFilename()).toMatch(
+    /^ai-hq-instagram-reel-reel-de-lanzamiento-\d{4}-\d{2}-\d{2}\.md$/,
+  );
+
+  await dialog.getByRole('button', { name: 'Programar' }).click();
+  const scheduleDialog = page.getByRole('dialog', { name: 'Programar' });
+  const tomorrow = await page.evaluate(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  });
+  await scheduleDialog.getByLabel('Fecha').fill(tomorrow);
+  await scheduleDialog.getByRole('button', { name: 'Programar' }).click();
+  await expect.poll(async () => (await taskByTitle(page, title)).status).toBe('scheduled');
+
+  await dialog.getByRole('button', { name: 'Marcar publicada' }).click();
+  const publishDialog = page.getByRole('dialog', { name: 'Marcar publicada' });
+  await publishDialog
+    .getByRole('textbox', { name: 'Link de la publicación (opcional)' })
+    .fill('https://example.com/p/1');
+  await publishDialog.getByRole('button', { name: 'Marcar publicada' }).click();
+  await expect.poll(async () => (await taskByTitle(page, title)).status).toBe('published');
+  await expect(dialog.getByRole('link', { name: 'https://example.com/p/1' })).toBeVisible();
 });
