@@ -104,7 +104,7 @@ it('validates media type, UTF-8 byte limit and strict request bodies before read
   expect(await large.json()).toEqual({ error: 'payload_too_large' });
   const exact = await app.request('/api/tasks', {
     method: 'POST', headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(input).padEnd(262_144, ' '),
+    body: JSON.stringify({ ...input, pillar: '' }).padEnd(262_144, ' '),
   });
   expect(exact.status).toBe(201);
   const malformed = await app.request('/api/tasks/' + taskId(1) + '/produce', {

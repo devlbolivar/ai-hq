@@ -3,12 +3,22 @@ import { bodyLimit } from 'hono/body-limit';
 import { IMPORT_MAX_BYTES } from '@ai-hq/shared';
 import type { BrandKitRepository } from './brandKit/repository';
 import { brandKitRoutes } from './brandKit/routes';
+import type { DraftGenerator } from './content/generator';
+import type { ContentTaskRepository } from './content/repository';
+import { contentRoutes } from './content/routes';
+import { createContentService } from './content/service';
+import { createWriteQueue } from './db/client';
+import type { Transaction } from './db/client';
 import { exchangeRoutes } from './exchange/routes';
 import { generationRoutes } from './generation/gate';
 
 export interface AppOptions {
   repository: BrandKitRepository;
   clock: () => Date;
+  contentTasks?: ContentTaskRepository;
+  generator?: DraftGenerator;
+  newId?: () => string;
+  transaction?: Transaction;
 }
 
 const MAX_BODY_BYTES = 262_144;
@@ -37,7 +47,13 @@ export function createApp(options: AppOptions): Hono {
   app.put('/api/brand-kit', limitBody(MAX_BODY_BYTES));
   app.post('/api/import', limitBody(IMPORT_MAX_BYTES));
   app.post('/api/generation/check', limitBody(MAX_BODY_BYTES));
-  app.route('/api', brandKitRoutes(options));
+  const queue = createWriteQueue();
+  const { contentTasks, generator, clock, newId, repository } = options;
+  if (contentTasks && generator && newId) {
+    const service = createContentService({ repository: contentTasks, brandKit: repository, generator, clock, newId, queue });
+    app.route('/api', contentRoutes(service, jsonOnly, limitBody(MAX_BODY_BYTES)));
+  }
+  app.route('/api', brandKitRoutes(options, queue));
   app.route('/api', exchangeRoutes(options));
   app.route('/api', generationRoutes(options.repository));
   app.notFound((c) => c.json({ error: 'not_found' }, 404));
