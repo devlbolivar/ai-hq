@@ -1,7 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { FULL_KIT, putBrandKit } from './support/brandKit';
-import { contentTasks } from './support/content';
-import { openOffice } from './support/hook';
+import {
+  cardOf,
+  contentTasks,
+  createTaskViaApi,
+  dropOnAgent,
+  taskByTitle,
+  taskPhase,
+} from './support/content';
+import { openOffice, readHookField } from './support/hook';
 
 // 004 content pipeline (US1–US6). Serial: every test builds on the tasks of the previous ones,
 // after the `brand-kit` project (which leaves a saved brand kit).
@@ -92,4 +99,142 @@ test('US1: create tasks, see them by status and by network, and keep them after 
   await expect(column(page, /^Brief \(1\)$/)).toBeVisible();
   await expect.poll(() => contentTasks(page)).toEqual(before);
   // Restart survival is covered by the server tests (apps/server/test/server.test.ts).
+});
+
+/** Space resumes the office only with the focus outside controls (a dragged card keeps it). */
+async function resume(page: Page) {
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await page.keyboard.press(' ');
+  await expect.poll(() => readHookField(page, 'paused')).toBe(false);
+}
+
+const agent = async (page: Page, id: string) =>
+  (await readHookField(page, 'agents')).find((a) => a.id === id)!;
+
+test('US2: drop a card on a character, watch the agent draft it and present it', async ({
+  page,
+  request,
+}) => {
+  await createTaskViaApi(request, {
+    title: 'Carrusel de recetas',
+    brief: 'Tres recetas de diez minutos',
+    pillar: 'Recetas rápidas',
+  });
+  await createTaskViaApi(request, {
+    title: 'Short de TikTok',
+    platform: 'tiktok',
+    format: 'short',
+    brief: 'Un truco de cocina',
+    pillar: 'Nutrición',
+  });
+  // Paused so that nobody walks between reading a body position and dropping on it.
+  await openOffice(page, { paused: true });
+  await page.keyboard.press('b');
+  const notice = page.getByRole('region', { name: 'Tablero de contenido' }).getByRole('alert');
+
+  // US2-1: the Scriptwriter takes the brief task.
+  await dropOnAgent(page, 'Reel de lanzamiento', 'scriptwriter');
+  await expect
+    .poll(async () => {
+      const task = await taskByTitle(page, 'Reel de lanzamiento');
+      return [task.status, task.assigneeId];
+    })
+    .toEqual(['drafting', 'scriptwriter']);
+
+  // US2-5: an "Idea" card is rejected with its reason and nothing moves.
+  await dropOnAgent(page, 'Ideas de verano', 'copywriter');
+  await expect(notice).toContainText('Completa el brief y el pilar antes de asignar');
+  expect((await taskByTitle(page, 'Ideas de verano')).status).toBe('idea');
+
+  // US2-6: the Scriptwriter is busy.
+  await dropOnAgent(page, 'Carrusel de recetas', 'scriptwriter');
+  await expect(notice).toContainText('Scriptwriter está ocupado con «Reel de lanzamiento»');
+
+  // US2-7: TikTok is not ready in the brand kit.
+  await dropOnAgent(page, 'Short de TikTok', 'copywriter');
+  await expect(notice).toContainText('Red no disponible');
+  expect((await taskByTitle(page, 'Short de TikTok')).status).toBe('brief');
+  expect((await agent(page, 'copywriter')).forced).toBe(false);
+
+  // Resume: the Scriptwriter walks to its desk, drafts, and presents at the whiteboard.
+  await resume(page);
+  const resumed = Date.now();
+  await expect.poll(async () => (await agent(page, 'scriptwriter')).forced).toBe(true);
+  expect(Date.now() - resumed).toBeLessThan(1000);
+  const id = (await taskByTitle(page, 'Reel de lanzamiento')).id;
+  await expect
+    .poll(async () => (await taskByTitle(page, 'Reel de lanzamiento')).status, { timeout: 30_000 })
+    .toBe('review');
+  expect((await taskByTitle(page, 'Reel de lanzamiento')).versions).toBe(1);
+  await expect(cardOf(page, 'Reel de lanzamiento').getByText('Simulado')).toBeVisible();
+  await expect.poll(() => taskPhase(page, id), { timeout: 10_000 }).toMatch(/presenting|done/);
+});
+
+test('US2-8: after a reload during "Redactando" the same agent goes back to its desk and finishes', async ({
+  page,
+  request,
+}) => {
+  const envelope = await (await request.get('/api/tasks')).json();
+  const task = (
+    envelope as { tasks: { task: { id: string; title: string }; revision: number }[] }
+  ).tasks.find((e) => e.task.title === 'Carrusel de recetas')!;
+  const assigned = await request.post(`/api/tasks/${task.task.id}/assign`, {
+    data: { agentId: 'copywriter', expectedRevision: task.revision },
+  });
+  expect(assigned.status()).toBe(200);
+
+  await openOffice(page);
+  await expect.poll(async () => (await agent(page, 'copywriter')).forced).toBe(true);
+  await page.reload();
+  await page.waitForFunction(
+    () => (window as unknown as { __AIHQ__?: { ready: boolean } }).__AIHQ__?.ready,
+  );
+  expect((await taskByTitle(page, 'Carrusel de recetas')).assigneeId).toBe('copywriter');
+  await expect.poll(async () => (await agent(page, 'copywriter')).forced).toBe(true);
+  await expect
+    .poll(async () => (await taskByTitle(page, 'Carrusel de recetas')).status, { timeout: 30_000 })
+    .toBe('review');
+});
+
+test('SC-008: a card dropped on each of the 6 agents is assigned to the one under the pointer', async ({
+  page,
+  request,
+}) => {
+  const team = [
+    'head-of-marketing',
+    'trend-scout',
+    'copywriter',
+    'scriptwriter',
+    'designer',
+    'community-manager',
+  ];
+  for (const id of team) {
+    await createTaskViaApi(request, {
+      title: `Batería ${id}`,
+      brief: 'Prueba',
+      pillar: 'Nutrición',
+    });
+  }
+  await openOffice(page, { paused: true });
+  await page.keyboard.press('b');
+  for (const id of team) {
+    await dropOnAgent(page, `Batería ${id}`, id);
+    await expect.poll(async () => (await taskByTitle(page, `Batería ${id}`)).assigneeId).toBe(id);
+  }
+  await resume(page);
+  const resumed = Date.now();
+  await expect
+    .poll(async () => (await readHookField(page, 'agents')).every((a) => a.forced))
+    .toBe(true);
+  expect(Date.now() - resumed).toBeLessThan(1000);
+  // Let every draft reach review so the next stories start with free agents.
+  await expect
+    .poll(
+      async () =>
+        (await contentTasks(page))
+          .filter((t) => t.title.startsWith('Batería '))
+          .every((t) => t.status === 'review'),
+      { timeout: 60_000 },
+    )
+    .toBe(true);
 });

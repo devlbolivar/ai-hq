@@ -79,3 +79,18 @@ describe('useTaskDirector (FR-013, FR-014, FR-016)', () => {
     await waitFor(() => expect(task().status).toBe('review'));
   });
 });
+
+describe('useTaskDirector keeps the task query alive (board closed, US2-8)', () => {
+  it('loads the tasks itself and sends the assignee to its desk', async () => {
+    fakeTaskServer([makeTask('drafting', { id: 't' })]);
+    const client = createQueryClient();
+    const store = createOfficeStore({ viewport: { width: 1280, height: 800 }, seed: 4 });
+    const Wrapper = ({ children }: { children: ReactNode }) => (
+      <AppProviders queryClient={client}>{children}</AppProviders>
+    );
+    renderHook(() => useTaskDirector(store), { wrapper: Wrapper });
+    await waitFor(() => expect(client.getQueryData(TASKS_QUERY_KEY)).toBeDefined());
+    act(() => store.getState().tick(16));
+    expect(store.getState().sim.agents.find((a) => a.id === 'scriptwriter')!.forced).toBe(true);
+  });
+});
