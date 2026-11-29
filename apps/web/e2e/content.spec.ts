@@ -238,3 +238,55 @@ test('SC-008: a card dropped on each of the 6 agents is assigned to the one unde
     )
     .toBe(true);
 });
+
+const detail = (page: Page, title: string) => page.getByRole('dialog', { name: title });
+
+test('US3: request changes, get version 2 with the feedback, approve; reject another task', async ({
+  page,
+}) => {
+  await openOffice(page);
+  await page.keyboard.press('b');
+  await cardOf(page, 'Reel de lanzamiento')
+    .getByRole('button', { name: 'Reel de lanzamiento' })
+    .click();
+  const review = detail(page, 'Reel de lanzamiento');
+  await expect(review.getByText(/^Versión 1 de 1 · Scriptwriter/)).toBeVisible();
+
+  await review.getByRole('button', { name: 'Pedir cambios' }).click();
+  const feedback = page.getByRole('dialog', { name: 'Pedir cambios' });
+  await feedback.getByRole('textbox', { name: 'Feedback' }).fill('Hook más corto, sin emojis');
+  await feedback.getByRole('button', { name: 'Enviar' }).click();
+  await expect
+    .poll(async () => (await taskByTitle(page, 'Reel de lanzamiento')).status)
+    .toBe('drafting');
+  // The same agent goes back to its desk and rewrites it (PROMPT e2e 2, SC-006).
+  await expect.poll(async () => (await agent(page, 'scriptwriter')).forced).toBe(true);
+  await expect
+    .poll(async () => (await taskByTitle(page, 'Reel de lanzamiento')).versions, {
+      timeout: 30_000,
+    })
+    .toBe(2);
+  await expect(review.getByText(/^Versión 2 de 2 · Scriptwriter/)).toBeVisible();
+  await expect(
+    review
+      .getByRole('list', { name: 'Notas del borrador' })
+      .getByText('Cambios aplicados: Hook más corto, sin emojis'),
+  ).toBeVisible();
+
+  await review.getByRole('button', { name: 'Aprobar' }).click();
+  await expect
+    .poll(async () => (await taskByTitle(page, 'Reel de lanzamiento')).status)
+    .toBe('approved');
+  await page.keyboard.press('Escape');
+
+  // Another task: rejected with a reason, and no copy or export afterwards (US3-6).
+  const title = 'Batería head-of-marketing';
+  await cardOf(page, title).getByRole('button', { name: title }).click();
+  await detail(page, title).getByRole('button', { name: 'Rechazar' }).click();
+  const confirm = page.getByRole('alertdialog', { name: '¿Rechazar la tarea?' });
+  await confirm.getByRole('textbox', { name: 'Motivo (opcional)' }).fill('No encaja este mes');
+  await confirm.getByRole('button', { name: 'Rechazar' }).click();
+  await expect.poll(async () => (await taskByTitle(page, title)).status).toBe('rejected');
+  await expect(detail(page, title).getByRole('button', { name: 'Copiar' })).toHaveCount(0);
+  await expect(detail(page, title).getByRole('button', { name: /Exportar/ })).toHaveCount(0);
+});
