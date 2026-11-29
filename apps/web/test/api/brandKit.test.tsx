@@ -194,7 +194,7 @@ describe('useImport (FR-028)', () => {
     server.use(
       http.post('/api/import', async ({ request }) => {
         body = await request.text();
-        return HttpResponse.json({ imported: ['brandKit'], state: storedState(INCOMPLETE_KIT) });
+        return HttpResponse.json({ imported: ['brandKit'], brandKit: storedState(INCOMPLETE_KIT) });
       }),
     );
     const { client, Wrapper } = wrapper();
@@ -204,8 +204,35 @@ describe('useImport (FR-028)', () => {
       outcome = await result.current.mutateAsync('{"format":"ai-hq-export"}');
     });
     expect(body).toBe('{"format":"ai-hq-export"}');
-    expect(outcome).toEqual({ ok: true, state: storedState(INCOMPLETE_KIT) });
+    expect(outcome).toEqual({
+      ok: true,
+      imported: ['brandKit'],
+      brandKit: storedState(INCOMPLETE_KIT),
+      contentTasks: null,
+    });
     expect(client.getQueryData(BRAND_KIT_QUERY_KEY)).toEqual(storedState(INCOMPLETE_KIT));
+  });
+
+  it('a v2 import with only tasks leaves the cached brand kit untouched (004, FR-040)', async () => {
+    server.use(
+      http.post('/api/import', () =>
+        HttpResponse.json({ imported: ['contentTasks'], contentTasks: [] }),
+      ),
+    );
+    const { client, Wrapper } = wrapper();
+    client.setQueryData(BRAND_KIT_QUERY_KEY, storedState(COMPLETE_KIT));
+    const { result } = renderHook(useImport, { wrapper: Wrapper });
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.mutateAsync('{}');
+    });
+    expect(outcome).toEqual({
+      ok: true,
+      imported: ['contentTasks'],
+      brandKit: null,
+      contentTasks: [],
+    });
+    expect(client.getQueryData(BRAND_KIT_QUERY_KEY)).toEqual(storedState(COMPLETE_KIT));
   });
 
   it('returns the issues of an invalid export', async () => {
