@@ -509,3 +509,11 @@ it('rejects an invalid IPv4 group embedded inside an IPv6 publication URL', () =
   );
   reject(fixture('approved'), { ...commands.publish, url: 'https://[1::2::3]/' }, 'invalid_url');
 });
+
+it('reports a past schedule date before an invalid time of day', () => {
+  reject(
+    fixture('approved'),
+    { ...commands.schedule, date: '2026-11-28', time: '24:00' },
+    'date_in_past',
+  );
+});

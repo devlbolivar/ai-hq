@@ -418,3 +418,43 @@ it('requires stored video titles to be empty outside YouTube', () => {
   const task = { ...review, platform: 'x', format: 'video', outputs: [{ ...draft, content }] };
   expect(validateStoredTask(task)[0]?.path).toEqual(['outputs', 0, 'content', 'title']);
 });
+
+it('rejects versions before drafting or a drafting task that already reached the version cap', () => {
+  const full = Array.from({ length: 20 }, (_, i) => ({ ...draft, version: i + 1 }));
+  expect(validateStoredTask({ ...create(), outputs: [draft] })[0]?.path).toEqual(['outputs']);
+  const drafting = {
+    ...review,
+    status: 'drafting',
+    outputs: full,
+    history: [...review.history, { from: 'review', to: 'drafting', at: now }],
+  } as const;
+  expect(validateStoredTask(drafting)[0]?.path).toEqual(['outputs']);
+  expect(validateStoredTask({ ...drafting, outputs: full.slice(0, 19) })).toEqual([]);
+});
+
+it('validates saved schedule times and publication links without reapplying today as a minimum', () => {
+  const scheduled = {
+    ...approved,
+    status: 'scheduled',
+    schedule: { date: '2026-11-01', time: null },
+    history: [...approved.history, { from: 'approved', to: 'scheduled', at: now }],
+  } as const;
+  const published = {
+    ...approved,
+    status: 'published',
+    published: { at: now, url: 'https://example.com' },
+    history: [...approved.history, { from: 'approved', to: 'published', at: now }],
+  } as const;
+  expect(validateStoredTask(scheduled)).toEqual([]);
+  expect(validateStoredTask(published)).toEqual([]);
+  expect(
+    validateStoredTask({ ...scheduled, schedule: { ...scheduled.schedule, time: '24:00' } })[0]
+      ?.path,
+  ).toEqual(['schedule']);
+  expect(
+    validateStoredTask({
+      ...published,
+      published: { ...published.published, url: 'ftp://example.com' },
+    })[0]?.path,
+  ).toEqual(['published']);
+});
