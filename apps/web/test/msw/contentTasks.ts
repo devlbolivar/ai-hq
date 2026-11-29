@@ -187,7 +187,11 @@ export function fakeTaskServer(
       if (issues.length > 0) {
         return HttpResponse.json({ error: 'invalid_task', issues }, { status: 400 });
       }
-      const result = editTask(task, normalizeTaskInput(merged), { now: now() });
+      const normalized = normalizeTaskInput(merged);
+      const changes = Object.fromEntries(
+        Object.keys(patch).map((key) => [key, normalized[key as keyof typeof normalized]]),
+      );
+      const result = editTask(task, changes, { now: now() });
       if (!result.ok) return rejected(result.rejection);
       return HttpResponse.json(save(result.task, revision + 1));
     }),

@@ -138,6 +138,8 @@ function OpenForm({
   const [focusTarget, setFocusTarget] = useState<string | null>(null);
   const pending = create.isPending || patch.isPending;
   const previousPillar = envelope?.task.pillar;
+  // FR-005: after "Brief" only priority, due date and tags can change; the rest is read-only.
+  const limited = envelope !== undefined && !['idea', 'brief'].includes(envelope.task.status);
 
   // The form opens with the focus on "Título" (like the 003 form on "Nicho").
   useEffect(() => focusField(root.current, 'title'), []);
@@ -170,11 +172,14 @@ function OpenForm({
     });
     if (issues.length > 0) return showIssues(issues);
     setErrors(new Map());
+    const changes = limited
+      ? { priority: input.priority, dueDate: input.dueDate, tags: input.tags }
+      : input;
     const result = envelope
       ? await patch.mutateAsync({
           taskId: envelope.task.id,
           revision: envelope.revision,
-          patch: input,
+          patch: changes,
         })
       : await create.mutateAsync(input);
     if (result.ok) {
@@ -221,6 +226,7 @@ function OpenForm({
             data-field="title"
             className={INPUT}
             value={draft.title}
+            readOnly={limited}
             aria-invalid={invalid('title')}
             aria-describedby={described('title')}
             onChange={(e) => set('title', e.target.value)}
@@ -235,6 +241,7 @@ function OpenForm({
               id={`${id}-platform`}
               data-field="platform"
               className={INPUT}
+              disabled={limited}
               value={draft.platform}
               onChange={(e) => {
                 const platform = e.target.value as NetworkId;
@@ -267,6 +274,7 @@ function OpenForm({
               id={`${id}-format`}
               data-field="format"
               className={INPUT}
+              disabled={limited}
               value={draft.format}
               aria-invalid={invalid('format')}
               aria-describedby={described('format')}
@@ -288,6 +296,7 @@ function OpenForm({
             data-field="brief"
             className={INPUT}
             value={draft.brief}
+            readOnly={limited}
             aria-invalid={invalid('brief')}
             aria-describedby={described('brief')}
             onChange={(e) => set('brief', e.target.value)}
@@ -306,6 +315,7 @@ function OpenForm({
             id={`${id}-pillar`}
             data-field="pillar"
             className={INPUT}
+            disabled={limited}
             value={draft.pillar}
             aria-invalid={invalid('pillar')}
             aria-describedby={described('pillar')}

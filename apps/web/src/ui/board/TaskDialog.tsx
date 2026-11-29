@@ -30,6 +30,8 @@ export function TaskDialog({
     const opener = document.activeElement;
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
+    // Keys (Esc) must reach this dialog even before a control inside takes the focus.
+    if (dialog && !dialog.contains(document.activeElement)) dialog.focus();
     return () => {
       if (dialog?.open) dialog.close();
       queueMicrotask(() => {
@@ -51,6 +53,7 @@ export function TaskDialog({
       ref={ref}
       role={role === 'alertdialog' ? 'alertdialog' : undefined}
       aria-labelledby={`${id}-title`}
+      tabIndex={-1}
       data-ui-control
       onKeyDown={onKeyDown}
       onCancel={(event) => {
