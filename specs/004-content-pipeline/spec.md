@@ -4,7 +4,7 @@
 
 **Created**: 2026-11-28
 
-**Status**: Draft
+**Status**: Clarified (2026-11-28, pendiente de aprobación del usuario)
 
 **Input**: User description: "004-content-pipeline — Tareas de contenido (PROMPT.md §004). ContentTask {id,
 title, brief, platform: instagram|tiktok|youtube|linkedin|x, format:
@@ -20,6 +20,34 @@ exportar (.md, .txt, imágenes de slides 1080x1350 opcional) y marcar scheduled 
 (manual, opcional link). Una tarea puede encadenar agentes (Trend Scout → Scriptwriter → Copywriter) vía
 handoff. La generación real con Claude es la 005; persistencia en SQLite como la 003; export/import con
 el sobre AI HQ export."
+
+## Clarifications
+
+### Session 2026-11-28
+
+Preguntas elegidas cruzando la spec con el análisis independiente de Codex (solo lectura); sus
+hallazgos confirmados que no requerían decisión del usuario ya están aplicados en el texto.
+
+- Q: En la 004 todavía no hay IA real; cuando un agente redacta una tarea, ¿de dónde sale el borrador?
+  → A: De un generador provisional y determinista en el servidor, detrás de una interfaz que la 005
+  sustituirá por Claude; el borrador se marca como "simulado" y una reescritura tras pedir cambios
+  refleja el feedback de forma comprobable.
+- Q: ¿En qué momentos se aplica el bloqueo de generación de la 003 a una tarea? → A: Al asignar, al
+  pedir cambios y al pasar a otro agente (se rechaza sin mover a nadie) y otra vez justo antes de
+  producir cada borrador (si falla, la tarea queda "Bloqueada" en "Redactando" con "Reintentar"); crear
+  y editar tareas nunca se bloquea.
+- Q: ¿Cómo entran las tareas en el archivo de export/import "AI HQ export"? → A: El sobre pasa a la
+  versión 2 con las secciones del brand kit y de las tareas; importar acepta archivos v1 (solo brand
+  kit) y v2 y sustituye solo las secciones que trae; el límite de import sube a 10 MB y los límites de
+  las tareas garantizan que todo lo exportado se puede reimportar.
+- Q: ¿Qué alcance tienen en la 004 el handoff y la exportación de slides como imágenes 1080x1350? → A:
+  Handoff manual desde la revisión ("Pasar a…", el agente nuevo parte de la versión revisada); la
+  exportación es solo `.md` y `.txt` y las imágenes de slides quedan fuera de la 004.
+- Q: ¿Qué reglas por plataforma entran, con qué valores y qué pasa al aprobar un borrador que las
+  incumple? → A: Los 5 tipos de regla (texto, hashtags, duración, slides, ratio) con los valores de la
+  tabla de FR-019, que el plan verifica con su fuente oficial; cualquier valor que difiera vuelve al
+  usuario para aprobación antes de `/speckit-tasks`. Todo incumplimiento se marca y aprobar exige
+  confirmación explícita (no bloquea).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -219,9 +247,8 @@ y comprobar el archivo; marcarla programada para mañana y después publicada co
 En una tarea en revisión, en lugar de aprobar, paso el borrador a otro agente ("Pasar a…"): por ejemplo,
 la investigación del Trend Scout pasa al Scriptwriter, que escribe el guion a partir de ella, y el guion
 pasa al Copywriter para el caption. El agente nuevo recibe el borrador anterior como punto de partida, la
-tarea vuelve a "Redactando" asignada a él y su resultado vuelve a mi revisión. [NEEDS CLARIFICATION:
-alcance del handoff en la 004 — ¿manual desde la revisión (esta historia), cadena planificada al crear la
-tarea que avanza sola entre agentes antes de mi revisión, o fuera de la 004?]
+tarea vuelve a "Redactando" asignada a él y su resultado vuelve a mi revisión. Cada paso de la cadena pasa
+por mi revisión: no hay cadenas planificadas que avancen solas entre agentes.
 
 **Why this priority**: amplía el flujo para piezas que requieren varios roles, pero una tarea de un solo
 agente ya entrega valor completo.
@@ -354,12 +381,15 @@ parte de la versión 1 del Trend Scout.
   comportamiento autónomo. La animación del agente refleja el estado de la tarea pero nunca lo bloquea.
 - **FR-014**: Mientras una tarea está en "Redactando", la tarjeta y el panel del agente MUST indicar qué
   agente la redacta y en qué fase está (camino al escritorio, redactando, bloqueada).
-- **FR-015**: Producir un borrador en la 004 MUST hacerse con [NEEDS CLARIFICATION: qué significa
-  "generar" en la 004 si la IA real llega en la 005 — ¿un generador provisional y determinista detrás de
-  una interfaz que la 005 sustituirá, el usuario escribiendo el borrador a mano, o ambos?]. En cualquier
-  caso, el borrador MUST validarse con el mismo esquema de salida que usará la 005 antes de guardarse, y
-  una reescritura tras pedir cambios MUST recibir el feedback acumulado y la versión anterior de forma
-  verificable por pruebas.
+- **FR-015**: En la 004, producir un borrador MUST hacerlo un **generador provisional** del servidor,
+  determinista (la misma tarea, versión anterior y feedback producen siempre el mismo borrador), detrás
+  de la misma interfaz de generación que la 005 implementará con la IA real. El borrador provisional
+  MUST: tener el contenido estructurado de su formato (texto principal y hashtags; hilo; guion con hook,
+  partes, CTA y duración; carrusel con slides y ratio), construirse a partir del título, el brief, el
+  pilar y la red y formato de la tarea, incluir de forma visible cada feedback recibido como cambio
+  aplicado y, en un handoff, la referencia a la versión de partida, y mostrarse en la revisión y en la
+  tarjeta como "Borrador simulado". No inventa métricas ni datos (constitución, principio V). El
+  borrador MUST validarse con el mismo esquema de salida que usará la 005 antes de guardarse.
 - **FR-016**: Un borrador MUST producirse exactamente una vez por paso de "Redactando" a "En revisión",
   aunque haya varias pestañas abiertas o el agente se interrumpa y retome.
 
@@ -367,7 +397,9 @@ parte de la versión 1 del Trend Scout.
 
 - **FR-017**: Asignar, pedir cambios y pasar a otro agente MUST comprobar en el servidor la regla de
   generación de la 003 (marca completa y red de la tarea lista, FR-013a/FR-016 de la 003) y rechazarse,
-  sin mover a ningún agente, con el motivo y la lista de lo que falta si no se cumple.
+  sin mover a ningún agente, con el motivo y la lista de lo que falta si no se cumple. Crear, editar,
+  borrar, revisar (aprobar, rechazar), copiar, exportar, programar y publicar tareas MUST NOT
+  bloquearse por el brand kit.
 - **FR-018**: Justo antes de producir cada borrador, la comprobación de FR-017 MUST repetirse; si falla,
   la tarea MUST quedarse en "Redactando" marcada como "Bloqueada" con el motivo y la lista de lo que
   falta, el agente vuelve a su comportamiento autónomo y la tarea ofrece "Reintentar" (que repite la
@@ -377,9 +409,9 @@ parte de la versión 1 del Trend Scout.
 
 - **FR-019**: El sistema MUST tener reglas por red y formato sobre: longitud del texto principal
   (caption, post o cada post del hilo, título y descripción en YouTube), número máximo de hashtags,
-  duración del video, número de slides y ratio de aspecto. Los valores MUST ser estos:
-  [NEEDS CLARIFICATION: confirmar el conjunto de reglas y sus valores; propuesta inicial a verificar con
-  fuentes oficiales en el plan:]
+  duración del video, número de slides y ratio de aspecto. Los valores MUST ser estos (el plan documenta
+  la fuente oficial y la fecha de cada uno; un valor que no coincida con su fuente se corrige aquí solo
+  con aprobación del usuario antes de `/speckit-tasks`):
 
   | Red | Formato | Texto | Hashtags | Duración | Slides | Ratio |
   |---|---|---|---|---|---|---|
@@ -426,7 +458,8 @@ parte de la versión 1 del Trend Scout.
 
 - **FR-027**: "Pasar a…" MUST asignar la tarea a otro agente libre, con una nota opcional, devolverla a
   "Redactando" y registrar el handoff (agente de origen, agente de destino, nota, versión de partida y
-  fecha); la versión siguiente MUST partir de la versión revisada (ver la marca de alcance de US6).
+  fecha); la versión siguiente MUST partir de la versión revisada. El handoff es siempre manual desde la
+  revisión; no hay cadenas de agentes planificadas de antemano.
 
 **Tablero y arrastre**
 
@@ -457,8 +490,8 @@ parte de la versión 1 del Trend Scout.
   carruseles, la estructura por partes o slides).
 - **FR-035**: "Exportar .md" y "Exportar .txt" MUST descargar un archivo
   `ai-hq-<red>-<formato>-<título-normalizado>-AAAA-MM-DD.<ext>` con título, red, formato, pilar y el
-  contenido de la versión aprobada. La exportación de imágenes de slides en 1080x1350 queda sujeta a la
-  marca de alcance de US6/FR-027 [ver clarificación de alcance].
+  contenido de la versión aprobada. La 004 no exporta imágenes (las slides en 1080x1350 quedan fuera de
+  alcance).
 - **FR-036**: "Programar" MUST pedir una fecha de hoy o posterior (hora local) y una hora opcional;
   "Desprogramar" devuelve la tarea a "Aprobada" y borra la fecha.
 - **FR-037**: "Marcar publicada" MUST registrar la fecha de publicación (ahora) y un link opcional válido
@@ -470,10 +503,18 @@ parte de la versión 1 del Trend Scout.
   la aplicación y sobrevivir a recargas y reinicios; cada cambio MUST ser atómico.
 - **FR-039**: El servidor MUST validar todo lo que recibe con las mismas reglas que la interfaz y rechazar
   lo no válido con la lista de errores (campo y motivo).
-- **FR-040**: El sobre de exportación "AI HQ export" de la 003 MUST ganar una sección de tareas de
-  contenido; exportar MUST incluir todas las tareas, e importar un archivo con esa sección MUST sustituir
-  todas las tareas de forma atómica tras confirmación, validando el archivo entero (como FR-028 de la
-  003). Un archivo con solo la sección del brand kit MUST seguir siendo válido y no tocar las tareas.
+- **FR-040**: El sobre de exportación "AI HQ export" MUST pasar a la **versión 2**, con dos secciones: el
+  brand kit (como en la 003) y las tareas de contenido. "Exportar JSON" MUST escribir siempre la
+  versión 2 con ambas secciones (todas las tareas, con versiones, feedback y handoffs). "Importar JSON"
+  MUST aceptar archivos de la versión 1 (solo brand kit, como los de la 003) y de la versión 2 con una o
+  ambas secciones; validar el archivo entero (sobre, versión conocida, al menos una sección conocida, sin
+  secciones ni campos desconocidos, valores según la 003 y FR-002) y, si es válido, pedir confirmación
+  indicando qué secciones se sustituirán y sustituir de forma atómica **solo** esas secciones (un archivo
+  con solo el brand kit no toca las tareas, y viceversa). Si no es válido, MUST mostrar todos los errores
+  juntos y no cambiar nada.
+- **FR-040a**: El límite de tamaño del archivo de import MUST subir de 1 MB (FR-028 de la 003) a 10 MB,
+  y los límites de las tareas (FR-002, FR-004 y el tamaño máximo de cada versión que fije el plan) MUST
+  garantizar que el archivo exportado con todo al máximo cabe en ese límite y se reimporta sin pérdidas.
 - **FR-041**: Al importar tareas, toda tarea en "Redactando" MUST importarse como "Bloqueada" a la espera
   de "Reintentar" (no se retoma sola), y los agentes asignados MUST existir en el equipo; si no, el
   archivo se rechaza indicando qué tarea y qué agente.
@@ -523,19 +564,20 @@ parte de la versión 1 del Trend Scout.
 - Hay un único usuario; las tareas no tienen permisos ni dueños.
 - Los agentes son los 6 de la 002 con sus identificadores estables; sus ediciones siguen sin persistir
   (la 003 lo dejó para la 004–005): una tarea guarda el identificador del agente y muestra su nombre
-  vigente. Persistir las ediciones de agentes queda fuera de la 004 salvo que la clarificación lo traiga.
+  vigente. Persistir las ediciones de agentes queda fuera de la 004 (llega con la 005).
 - La animación de los agentes vive en la interfaz y la tarea en el servidor; en la 004 el paso
   "Redactando → En revisión" se dispara cuando el agente termina de trabajar en su escritorio. En la 005
   el progreso real del servidor sustituirá este disparo (PROMPT.md §005).
 - El contenido de cada formato tiene la forma estructurada que usará la 005 (texto principal, hashtags,
   hilo, guion, slides), para que las reglas puedan validarse y la 005 solo cambie quién la produce.
 - Las reglas de plataforma son límites oficiales de cada red (o de producto donde la red no fija uno) y
-  se pueden actualizar en versiones posteriores; los valores definitivos se fijan en la clarificación y
-  se documentan con su fuente en el plan.
+  se pueden actualizar en versiones posteriores; los valores son los de FR-019 y su fuente se documenta
+  en el plan. Un valor "sin límite propio" significa que la red no fija tope y no hay regla.
 - Programar y publicar son marcas manuales: la v1 no publica ni programa en las redes (fuera de alcance
   de la v1).
 - El orden de las tarjetas es automático (FR-029); no hay ordenación manual dentro de una columna.
 - La interfaz está en español; el contenido de las tareas se guarda tal cual en el idioma del usuario.
-- Fuera de alcance: generación con IA real (005), progreso por eventos del servidor (005), feed de
+- Fuera de alcance: exportar slides como imágenes 1080x1350, cadenas de agentes planificadas que avanzan
+  solas, generación con IA real (005), progreso por eventos del servidor (005), feed de
   updates y toasts (006), calendario (007), métricas (008), publicar o programar vía APIs de las redes,
   generación de imágenes o video, edición colaborativa.
