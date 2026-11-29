@@ -1,7 +1,16 @@
-import { EMPTY_BRAND_KIT, NETWORKS, evaluateCompleteness } from '@ai-hq/domain';
+import { createTask, EMPTY_BRAND_KIT, NETWORKS, evaluateCompleteness } from '@ai-hq/domain';
 import { describe, expect, it } from 'vitest';
 import {
   aiHqExportSchema,
+  taskListResponseSchema,
+  transitionRejectedSchema,
+  generationBlockedSchema,
+  staleRevisionSchema,
+  taskLimitSchema,
+  invalidTaskSchema,
+  invalidTasksSchema,
+  invalidRequestSchema,
+  generationFailedSchema,
   brandKitResponseSchema,
   errorResponseSchema,
   generationCheckRequestSchema,
@@ -37,7 +46,7 @@ describe('HTTP contracts', () => {
     expect(brandKitResponseSchema.parse(invalid)).toEqual(invalid);
     expect(brandKitResponseSchema.parse(stored)).toEqual(stored);
     expect(storedStateSchema.parse(stored)).toEqual(stored);
-    const imported = { imported: ['brandKit'], state: stored };
+    const imported = { imported: ['brandKit'], brandKit: stored };
     expect(importResponseSchema.parse(imported)).toEqual(imported);
     expect(importResponseSchema.safeParse({ ...imported, imported: ['agents'] }).success).toBe(
       false,
@@ -92,4 +101,30 @@ describe('HTTP contracts', () => {
       false,
     );
   });
+});
+
+it('validates task responses and strict error bodies', () => {
+  const task = createTask({
+    title: 'Tarea', brief: '', platform: 'x', format: 'post', priority: 'med', pillar: '', tags: [], dueDate: null,
+  }, { now: '2026-11-28T01:02:03.000Z', id: '00000000-0000-4000-8000-000000000001' });
+  const current = { task, revision: 1 };
+  const cases = [
+    [taskListResponseSchema, { tasks: [current] }],
+    [transitionRejectedSchema, { error: 'transition_rejected', code: 'agent_busy', message: 'Ocupado' }],
+    [generationBlockedSchema, { error: 'generation_blocked', reason: 'brand_kit_missing', missing: [], message: 'Completa el kit' }],
+    [staleRevisionSchema, { error: 'stale_revision', current }],
+    [taskLimitSchema, { error: 'task_limit', message: 'Límite' }],
+    [invalidTaskSchema, { error: 'invalid_task', issues }],
+    [invalidTasksSchema, { error: 'invalid_tasks', issues }],
+    [invalidRequestSchema, { error: 'invalid_request', issues }],
+    [generationFailedSchema, { error: 'generation_failed' }],
+    [importResponseSchema, { imported: ['contentTasks'], contentTasks: [current] }],
+    [importResponseSchema, { imported: ['contentTasks', 'brandKit'], brandKit: stored, contentTasks: [] }],
+  ] as const;
+  for (const [schema, payload] of cases) {
+    expect(schema.parse(payload)).toEqual(payload);
+    expect(schema.safeParse({ ...payload, extra: true }).success).toBe(false);
+  }
+  expect(transitionRejectedSchema.safeParse({ error: 'transition_rejected', code: 'unknown', message: '' }).success).toBe(false);
+  expect(staleRevisionSchema.safeParse({ error: 'stale_revision', current: { ...current, revision: 0 } }).success).toBe(false);
 });
