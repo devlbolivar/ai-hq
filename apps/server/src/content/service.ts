@@ -82,6 +82,17 @@ function buildRequest(task: ContentTask): DraftRequest {
   };
 }
 
+async function generateDraft(task: ContentTask, generator: DraftGenerator) {
+  try {
+    const shape = provisionalDraftShapeSchema.safeParse(await generator.generate(buildRequest(task)));
+    if (!shape.success) return null;
+    const content = parseDraftOutput(task.format, shape.data.content);
+    return content.ok ? { content: content.draft, notes: shape.data.notes } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createContentService({
   repository,
   brandKit,
@@ -211,25 +222,9 @@ export function createContentService({
           case 'produce': {
             const refusal = canProduce(task);
             if (refusal) return rejected(refusal);
-            if (!generation.allowed) {
-              prepared = { ...command, gate: generation, draft: null };
-              break;
-            }
-            try {
-              const shape = provisionalDraftShapeSchema.safeParse(
-                await generator.generate(buildRequest(task)),
-              );
-              if (!shape.success) return generationFailed();
-              const content = parseDraftOutput(task.format, shape.data.content);
-              if (!content.ok) return generationFailed();
-              prepared = {
-                ...command,
-                gate: generation,
-                draft: { content: content.draft, notes: shape.data.notes },
-              };
-            } catch {
-              return generationFailed();
-            }
+            const draft = generation.allowed ? await generateDraft(task, generator) : null;
+            if (generation.allowed && draft === null) return generationFailed();
+            prepared = { ...command, gate: generation, draft };
             break;
           }
           default:
