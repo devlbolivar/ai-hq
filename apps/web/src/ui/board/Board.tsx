@@ -1,12 +1,52 @@
 import { useStore } from 'zustand';
-import { NETWORKS, STATUS_LABELS, TASK_STATUSES } from '@ai-hq/domain';
-import { Column } from './Column';
+import { NETWORKS, STATUS_LABELS, TASK_STATUSES, type ContentTask } from '@ai-hq/domain';
+import { useContentTasks } from '../../api/contentTasks';
 import { officeStore, type BoardView, type OfficeStore } from '../../state/store';
+import { Column } from './Column';
+import { TaskCard } from './TaskCard';
+import { useClock } from './useClock';
 
 const VIEWS: readonly { readonly id: BoardView; readonly label: string }[] = [
   { id: 'status', label: 'Por estado' },
   { id: 'network', label: 'Por red' },
 ];
+
+const SMALL = 'rounded border border-slate-500 px-2 py-0.5 text-xs hover:bg-slate-700';
+
+function BoardNotice({ store }: { store: OfficeStore }) {
+  const notice = useStore(store, (s) => s.taskNotice);
+  if (!notice) return null;
+  const { retry } = notice;
+  return (
+    <div
+      role="alert"
+      key={notice.id}
+      className="mx-2 mt-2 flex items-center gap-2 rounded-md border border-rose-400/60 bg-rose-950/60 px-3 py-1.5 text-sm"
+    >
+      <span className="flex-1">{notice.message}</span>
+      {retry ? (
+        <button
+          type="button"
+          className={SMALL}
+          onClick={() => {
+            store.getState().dismissTaskNotice();
+            retry();
+          }}
+        >
+          Reintentar
+        </button>
+      ) : null}
+      <button
+        type="button"
+        aria-label="Cerrar aviso"
+        className={SMALL}
+        onClick={() => store.getState().dismissTaskNotice()}
+      >
+        ×
+      </button>
+    </div>
+  );
+}
 
 /**
  * Content board in the bottom 40 % of the window, between the team panel and the right column,
@@ -14,13 +54,46 @@ const VIEWS: readonly { readonly id: BoardView; readonly label: string }[] = [
  */
 export function Board({ store = officeStore }: { store?: OfficeStore }) {
   const open = useStore(store, (state) => state.boardOpen);
-  const view = useStore(store, (state) => state.boardView);
   if (!open) return null;
+  return <OpenBoard store={store} />;
+}
 
-  const columns =
+function OpenBoard({ store }: { store: OfficeStore }) {
+  const view = useStore(store, (state) => state.boardView);
+  const team = useStore(store, (state) => state.team);
+  const phases = useStore(store, (state) => state.taskPhases);
+  const query = useContentTasks();
+  const { nowMs, today } = useClock();
+  const tasks = query.data?.map((e) => e.task) ?? [];
+  const agentNames = Object.fromEntries(team.map((a) => [a.id, a.name]));
+
+  const columns: { id: string; name: string; tasks: ContentTask[] }[] =
     view === 'status'
-      ? TASK_STATUSES.map((id) => ({ id, name: STATUS_LABELS[id] }))
-      : NETWORKS.map(({ id, name }) => ({ id, name }));
+      ? TASK_STATUSES.map((id) => ({
+          id,
+          name: STATUS_LABELS[id],
+          tasks: tasks.filter((t) => t.status === id),
+        }))
+      : NETWORKS.map(({ id, name }) => ({
+          id,
+          name,
+          tasks: tasks.filter((t) => t.platform === id),
+        }));
+
+  const renderCard = (task: ContentTask) => (
+    <TaskCard
+      key={task.id}
+      task={task}
+      view={view}
+      phase={phases[task.id] ?? null}
+      nowMs={nowMs}
+      today={today}
+      agentNames={agentNames}
+      onOpen={() => store.getState().openTaskDetail(task.id)}
+      onDragStart={(id) => store.getState().startTaskDrag(id)}
+      onDragEnd={() => store.getState().endTaskDrag()}
+    />
+  );
 
   return (
     <section
@@ -51,9 +124,21 @@ export function Board({ store = officeStore }: { store?: OfficeStore }) {
           Nueva tarea
         </button>
       </header>
+      {query.isError ? (
+        <div
+          role="alert"
+          className="mx-2 mt-2 flex items-center gap-2 rounded-md border border-rose-400/60 bg-rose-950/60 px-3 py-1.5 text-sm"
+        >
+          <span className="flex-1">No se pudieron leer las tareas</span>
+          <button type="button" className={SMALL} onClick={() => void query.refetch()}>
+            Reintentar
+          </button>
+        </div>
+      ) : null}
+      <BoardNotice store={store} />
       <div className="flex min-h-0 flex-1 gap-2 overflow-x-auto p-2">
-        {columns.map(({ id, name }) => (
-          <Column key={id} name={name} tasks={[]} renderCard={() => null} />
+        {columns.map((column) => (
+          <Column key={column.id} name={column.name} tasks={column.tasks} renderCard={renderCard} />
         ))}
       </div>
     </section>

@@ -92,6 +92,14 @@ export type BoardView = 'status' | 'network';
 export type TaskDialog =
   { readonly kind: 'new' } | { readonly kind: 'detail'; readonly taskId: string };
 
+/** Board notice: a rejected action or a failed save, with "Reintentar" when it can be repeated. */
+export interface TaskNotice {
+  readonly message: string;
+  readonly retry?: () => void;
+  /** Changes on every notice so the same message can be shown again. */
+  readonly id: number;
+}
+
 /** Visual phase of a drafting task, owned by the task director (ui-contract "Director de tareas"). */
 export type TaskPhase =
   | { readonly kind: 'to_desk' }
@@ -164,6 +172,9 @@ export interface OfficeState {
   /** Agent under the pointer while a card is dragged over the canvas. */
   readonly dropTargetAgentId: string | null;
   readonly taskPhases: Readonly<Record<string, TaskPhase>>;
+  readonly taskNotice: TaskNotice | null;
+  showTaskNotice(notice: Omit<TaskNotice, 'id'>): void;
+  dismissTaskNotice(): void;
   toggleBoard(): void;
   setBoardView(view: BoardView): void;
   /** `N` / "Nueva tarea": opens the form, and the board if it was closed. */
@@ -417,6 +428,12 @@ export function createOfficeStore({
     dragTaskId: null,
     dropTargetAgentId: null,
     taskPhases: {},
+    taskNotice: null,
+    showTaskNotice: (notice) => {
+      noticeCount += 1;
+      set({ taskNotice: { ...notice, id: noticeCount } });
+    },
+    dismissTaskNotice: () => set({ taskNotice: null }),
     toggleBoard: () => set((state) => ({ boardOpen: !state.boardOpen })),
     setBoardView: (boardView) => set({ boardView }),
     openNewTask: () => set({ boardOpen: true, taskDialog: { kind: 'new' } }),

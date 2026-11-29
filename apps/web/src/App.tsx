@@ -16,6 +16,7 @@ import { RecenterButton } from './ui/RecenterButton';
 import { TeamPanel } from './ui/TeamPanel';
 import { Board } from './ui/board/Board';
 import { BoardToggle } from './ui/board/BoardToggle';
+import { TaskForm } from './ui/board/TaskForm';
 
 export function App({ queryClient }: { readonly queryClient?: QueryClient } = {}) {
   return (
@@ -45,6 +46,7 @@ export function App({ queryClient }: { readonly queryClient?: QueryClient } = {}
         <RecenterButton />
         <BrandKitDialog />
         <AgentContextDialog />
+        <TaskForm />
       </main>
     </AppProviders>
   );
