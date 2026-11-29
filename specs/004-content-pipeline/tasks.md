@@ -9,6 +9,9 @@ description: "Task list for 004-content-pipeline"
 
 **Prerequisites**: plan.md, spec.md, research.md, data-model.md, contracts/, quickstart.md
 
+**Status**: Approved (2026-11-28, aprobado por el usuario tras `/speckit-tasks`). Siguiente paso:
+`/speckit-analyze` cruzado con Codex y después `/speckit-implement` desde T001.
+
 **Tests**: OBLIGATORIOS (constitución, principio II — TDD). Cada tarea `RED` escribe tests que DEBEN
 fallar antes de su tarea `GREEN`. Commits: `test:` (RED) → `feat:` (GREEN) → `refactor:` (opcional).
 
