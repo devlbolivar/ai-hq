@@ -1,6 +1,13 @@
 import { expect, test, type Page } from '@playwright/test';
 import { formatForClipboard, type ContentTask } from '@ai-hq/domain';
-import { FULL_KIT, putBrandKit } from './support/brandKit';
+import { readFile } from 'node:fs/promises';
+import {
+  FULL_KIT,
+  brandKitDialog,
+  importBrandKit,
+  openBrandKit,
+  putBrandKit,
+} from './support/brandKit';
 import {
   cardOf,
   contentTasks,
@@ -430,4 +437,88 @@ test('US6: hand a Trend Scout task to the Scriptwriter, who starts from version 
     .toBe(2);
   const notes = dialog.getByRole('list', { name: 'Notas del borrador' });
   await expect(notes.getByText(/^Parte de la versión 1 de Trend Scout/)).toBeVisible();
+});
+
+test('export/import v2: tasks come back, a drafting one comes back blocked, a v1 file keeps them (FR-040, FR-041)', async ({
+  page,
+  request,
+}) => {
+  const draftingTitle = 'En redacción al exportar';
+  const created = (await (
+    await request.post('/api/tasks', {
+      data: {
+        title: draftingTitle,
+        brief: 'Se exporta a medias',
+        platform: 'instagram',
+        format: 'post',
+        pillar: 'Nutrición',
+        priority: 'med',
+        dueDate: null,
+        tags: [],
+      },
+    })
+  ).json()) as { task: { id: string }; revision: number };
+  await request.post(`/api/tasks/${created.task.id}/assign`, {
+    data: { agentId: 'designer', expectedRevision: created.revision },
+  });
+
+  // Paused: the designer must not finish the draft while we export and import.
+  await openBrandKit(page);
+  const dialog = brandKitDialog(page);
+  const downloading = page.waitForEvent('download');
+  await dialog.getByRole('button', { name: 'Exportar JSON' }).click();
+  const path = await (await downloading).path();
+  const text = await readFile(path, 'utf8');
+  const file = JSON.parse(text) as {
+    version: number;
+    sections: { brandKit?: unknown; contentTasks?: { task: { title: string } }[] };
+  };
+  expect(file.version).toBe(2);
+  expect(file.sections.brandKit).toBeDefined();
+  const count = file.sections.contentTasks!.length;
+  expect(file.sections.contentTasks!.map((e) => e.task.title)).toContain('Ideas de verano');
+  expect(text).not.toContain('\n');
+
+  // Delete a task, then import the file: it is back.
+  const listed = (await (await request.get('/api/tasks')).json()) as {
+    tasks: { task: { id: string; title: string }; revision: number }[];
+  };
+  const idea = listed.tasks.find((e) => e.task.title === 'Ideas de verano')!;
+  const removed = await request.delete(
+    `/api/tasks/${idea.task.id}?expectedRevision=${idea.revision}`,
+    {
+      headers: { 'content-type': 'application/json' },
+    },
+  );
+  expect(removed.status()).toBe(204);
+
+  await dialog.locator('input[type="file"]').setInputFiles(path);
+  await page
+    .getByRole('alertdialog', { name: `¿Sustituir el brand kit y todas las tareas (${count})?` })
+    .getByRole('button', { name: 'Confirmar' })
+    .click();
+  await expect(dialog.getByText('Brand kit y tareas importados')).toBeVisible();
+  await expect.poll(async () => (await contentTasks(page)).length).toBe(count);
+  expect((await taskByTitle(page, 'Ideas de verano')).status).toBe('idea');
+  expect(await taskByTitle(page, draftingTitle)).toMatchObject({
+    status: 'drafting',
+    blocked: true,
+  });
+
+  // The imported drafting task waits for "Reintentar" (FR-041).
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('b');
+  await cardOf(page, draftingTitle)
+    .getByRole('button', { name: draftingTitle, exact: true })
+    .click();
+  const detailDialog = detail(page, draftingTitle);
+  await expect(detailDialog.getByRole('alert')).toContainText(
+    'Importada mientras se redactaba: pulsa Reintentar',
+  );
+  await expect(detailDialog.getByRole('button', { name: 'Reintentar' })).toBeVisible();
+
+  // A 003 (v1) file only replaces the brand kit: the tasks stay (PROMPT e2e 3).
+  await importBrandKit(request, FULL_KIT);
+  const after = (await (await request.get('/api/tasks')).json()) as { tasks: unknown[] };
+  expect(after.tasks).toHaveLength(count);
 });

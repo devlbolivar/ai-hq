@@ -515,11 +515,12 @@ test.describe('US5 — exportar e importar mi brand kit', () => {
     await saveBrandKit(page);
 
     await dialog.locator('input[type="file"]').setInputFiles(file);
+    // 004: the export is v2 with both sections (no tasks yet at this point of the chain).
     await page
-      .getByRole('alertdialog', { name: '¿Sustituir el brand kit actual?' })
+      .getByRole('alertdialog', { name: '¿Sustituir el brand kit y todas las tareas (0)?' })
       .getByRole('button', { name: 'Confirmar' })
       .click();
-    await expect(dialog.getByText('Brand kit importado')).toBeVisible();
+    await expect(dialog.getByText('Brand kit y tareas importados')).toBeVisible();
     await expect(dialog.getByRole('textbox', { name: 'Nicho' })).toHaveValue(FULL_KIT.niche);
     expect(await savedBrandKit(request)).toMatchObject({ state: 'stored', brandKit: FULL_KIT });
   });
