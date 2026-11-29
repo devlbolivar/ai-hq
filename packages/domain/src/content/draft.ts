@@ -31,6 +31,7 @@ export function validateDraftOutput(format: ContentFormat, draft: unknown): Draf
   }
 
   const issues: DraftIssue[] = [];
+  const draftRecord = draft;
   let total = 0;
   function checkText(value: unknown, path: IssuePath, max: number, required = false): void {
     if (typeof value !== 'string') {
@@ -74,7 +75,6 @@ export function validateDraftOutput(format: ContentFormat, draft: unknown): Draf
     for (const [index, item] of value.entries()) checkItem(item, [field, index]);
   }
 
-  const draftRecord = draft;
   switch (kind) {
     case 'text':
       checkText(draft.text, ['text'], limits.text, true);

@@ -106,15 +106,14 @@ export function checkDraft(
     });
   }
 
+  const counts = {
+    slides: draft.kind === 'carousel' ? draft.slides.length : undefined,
+    posts: draft.kind === 'thread' ? draft.posts.length : undefined,
+  };
   for (const field of ['slides', 'posts'] as const) {
     const range = limits[field];
-    if (!range || !(field in draft)) continue;
-    const actual =
-      field === 'slides' && draft.kind === 'carousel'
-        ? draft.slides.length
-        : draft.kind === 'thread'
-          ? draft.posts.length
-          : 0;
+    const actual = counts[field];
+    if (!range || actual === undefined) continue;
     if (actual < range.min || actual > range.max)
       violations.push({
         rule: field,

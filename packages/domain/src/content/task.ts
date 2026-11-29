@@ -271,8 +271,9 @@ export function validateStoredTask(value: unknown): TaskIssue[] {
   if (!isRecord(value))
     return [{ path: [], code: 'invalid_type', message: 'La tarea debe ser un objeto.' }];
   const issues: TaskIssue[] = [];
-  const invalid = (path: IssuePath, message: string) =>
+  const invalid: ReportInvalid = (path, message) => {
     issues.push({ path, code: 'invalid_task', message });
+  };
 
   // HTTP and import validate the strict document shape first. Keep these guards for direct calls.
   for (const field of ['title', 'brief', 'platform', 'format', 'pillar', 'priority'] as const) {
@@ -304,6 +305,23 @@ export function validateStoredTask(value: unknown): TaskIssue[] {
   for (const field of ['createdAt', 'updatedAt'] as const) {
     if (!isUtcInstant(task[field])) invalid([field], 'La fecha debe ser un instante UTC válido.');
   }
+  checkStoredState(task, invalid);
+  checkStoredDrafts(task, invalid, issues);
+  checkStoredDecisions(task, invalid);
+  checkStoredHistory(task, invalid);
+  if (taskByteSize(task) > limits.taskBytes) {
+    issues.push({
+      path: [],
+      code: 'task_too_large',
+      message: taskRejectionMessages.task_too_large,
+    });
+  }
+  return issues;
+}
+
+type ReportInvalid = (path: IssuePath, message: string) => void;
+
+function checkStoredState(task: ContentTask, invalid: ReportInvalid): void {
   if ((task.status === 'idea') === isBriefComplete(task))
     invalid(['status'], 'El estado no coincide con el brief y el pilar.');
   if (
@@ -361,7 +379,11 @@ export function validateStoredTask(value: unknown): TaskIssue[] {
       : task.published !== null
   )
     invalid(['published'], 'La publicación no es válida para este estado.');
+}
 
+function checkStoredDrafts(task: ContentTask, invalid: ReportInvalid, issues: TaskIssue[]): void {
+  const validFormat =
+    isNetwork(task.platform) && NETWORK_FORMATS[task.platform].includes(task.format);
   for (const [i, output] of task.outputs.entries()) {
     if (!isRecord(output)) {
       invalid(['outputs', i], 'La versión debe ser un objeto.');
@@ -378,7 +400,7 @@ export function validateStoredTask(value: unknown): TaskIssue[] {
     ) {
       invalid(['outputs', i], 'Los metadatos de la versión no son válidos.');
     }
-    if (isNetwork(task.platform) && NETWORK_FORMATS[task.platform].includes(task.format)) {
+    if (validFormat) {
       for (const { path, ...issue } of validatePlatformDraft(
         task.platform,
         task.format,
@@ -399,7 +421,10 @@ export function validateStoredTask(value: unknown): TaskIssue[] {
       }
     }
   }
+}
 
+function checkStoredDecisions(task: ContentTask, invalid: ReportInvalid): void {
+  const count = task.outputs.length;
   for (const [i, feedback] of task.feedback.entries()) {
     if (!isRecord(feedback)) {
       invalid(['feedback', i], 'El feedback debe ser un objeto.');
@@ -442,6 +467,9 @@ export function validateStoredTask(value: unknown): TaskIssue[] {
       invalid(['handoffs', i], 'Los metadatos del traspaso no son válidos.');
     }
   }
+}
+
+function checkStoredHistory(task: ContentTask, invalid: ReportInvalid): void {
   let previous: TaskStatus | null = null;
   for (const [i, entry] of task.history.entries()) {
     if (!isRecord(entry) || !isStatus(entry.to)) {
@@ -458,14 +486,6 @@ export function validateStoredTask(value: unknown): TaskIssue[] {
   }
   if (previous !== task.status)
     invalid(['history'], 'El historial debe terminar en el estado actual.');
-  if (taskByteSize(task) > limits.taskBytes) {
-    issues.push({
-      path: [],
-      code: 'task_too_large',
-      message: taskRejectionMessages.task_too_large,
-    });
-  }
-  return issues;
 }
 
 export function isCanonicalTask(task: ContentTask): boolean {

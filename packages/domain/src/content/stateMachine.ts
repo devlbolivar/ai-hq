@@ -285,15 +285,19 @@ export function canProduce(task: ContentTask): Rejection | null {
 
 export function canStartRound(task: ContentTask): Rejection | null {
   if (task.outputs.length >= TASK_LIMITS.versions) return rejection('version_limit');
-  // Estimate the smallest edits with a server UUID and the task's clock serialization.
+  // Preview empty notes and feedback using a server UUID and the task's clock precision.
   const id = '00000000-0000-4000-8000-000000000000';
   const at = task.updatedAt;
   const feedback = addFeedback(task, 'changes_requested', '', id, at);
-  const handoffs = marketingTeam.filter((agent) => agent.id !== task.assigneeId);
-  const canHandoff = handoffs.every(({ id: agentId }) =>
-    fits(addHandoff(task, agentId, '', id, at), VERSION_RESERVE_BYTES),
+  const largestAgentId = marketingTeam.reduce(
+    (longest, agent) =>
+      agent.id !== task.assigneeId && agent.id.length > longest.length ? agent.id : longest,
+    '',
   );
-  return fits(feedback, VERSION_RESERVE_BYTES) && canHandoff ? null : rejection('task_too_large');
+  const handoff = addHandoff(task, largestAgentId, '', id, at);
+  return fits(feedback, VERSION_RESERVE_BYTES) && fits(handoff, VERSION_RESERVE_BYTES)
+    ? null
+    : rejection('task_too_large');
 }
 
 export function isHandoffRound(task: ContentTask): boolean {
