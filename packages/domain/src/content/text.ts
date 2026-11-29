@@ -9,7 +9,8 @@ const hashtagPattern = /(?<![#\p{L}\p{M}\p{Nd}_])#[\p{L}\p{Nd}_][\p{L}\p{M}\p{Nd
 
 export function countGraphemes(text: string): number {
   let count = 0;
-  for (const _ of segmenter.segment(text)) count++;
+  const iterator = segmenter.segment(text)[Symbol.iterator]();
+  while (!iterator.next().done) count++;
   return count;
 }
 
@@ -61,4 +62,16 @@ export function taskByteSize(task: ContentTask): number {
 
 export function jsonByteSize(value: unknown): number {
   return new TextEncoder().encode(JSON.stringify(value)).length;
+}
+
+export function truncateGraphemes(text: string, max: number, maxUnits = Infinity): string {
+  let count = 0;
+  let cut = 0;
+  for (const { index, segment } of segmenter.segment(text)) {
+    if (count === max || index + segment.length > maxUnits)
+      return text.slice(0, cut).trimEnd() + '…';
+    count++;
+    if (count < max && index + segment.length < maxUnits) cut = index + segment.length;
+  }
+  return text;
 }
