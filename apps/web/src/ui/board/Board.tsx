@@ -1,8 +1,17 @@
 import { useStore } from 'zustand';
-import { NETWORKS, STATUS_LABELS, TASK_STATUSES, type ContentTask } from '@ai-hq/domain';
+import {
+  NETWORKS,
+  STATUS_LABELS,
+  TASK_STATUSES,
+  availableMoves,
+  type ContentTask,
+  type TaskStatus,
+} from '@ai-hq/domain';
 import { useContentTasks } from '../../api/contentTasks';
 import { officeStore, type BoardView, type OfficeStore } from '../../state/store';
 import { Column } from './Column';
+import { MoveMenu } from './MoveMenu';
+import { useMoveTask } from './moves';
 import { TaskCard } from './TaskCard';
 import { useClock } from './useClock';
 
@@ -62,9 +71,17 @@ function OpenBoard({ store }: { store: OfficeStore }) {
   const view = useStore(store, (state) => state.boardView);
   const team = useStore(store, (state) => state.team);
   const phases = useStore(store, (state) => state.taskPhases);
+  const dragTaskId = useStore(store, (state) => state.dragTaskId);
+  const move = useMoveTask(store);
   const query = useContentTasks();
   const { nowMs, today } = useClock();
   const tasks = query.data?.map((e) => e.task) ?? [];
+  const envelopeOf = (id: string) => query.data?.find((e) => e.task.id === id);
+  const dragged = dragTaskId ? tasks.find((t) => t.id === dragTaskId) : undefined;
+  const moveTo = (taskId: string, target: TaskStatus) => {
+    const envelope = envelopeOf(taskId);
+    if (envelope) move(envelope, target);
+  };
   const agentNames = Object.fromEntries(team.map((a) => [a.id, a.name]));
 
   const columns: { id: string; name: string; tasks: ContentTask[] }[] =
@@ -92,8 +109,22 @@ function OpenBoard({ store }: { store: OfficeStore }) {
       onOpen={() => store.getState().openTaskDetail(task.id)}
       onDragStart={(id) => store.getState().startTaskDrag(id)}
       onDragEnd={() => store.getState().endTaskDrag()}
+      menu={<MoveMenu task={task} onMove={(target) => moveTo(task.id, target)} />}
     />
   );
+  // Status view: dropping on a column is the action of that transition (FR-031).
+  const dropProps = (id: string) => {
+    if (view !== 'status') return {};
+    const target = id as TaskStatus;
+    return {
+      dropValid: dragged !== undefined && availableMoves(dragged).includes(target),
+      onDrop: () => {
+        const taskId = store.getState().dragTaskId;
+        store.getState().endTaskDrag();
+        if (taskId) moveTo(taskId, target);
+      },
+    };
+  };
 
   return (
     <section
@@ -138,7 +169,13 @@ function OpenBoard({ store }: { store: OfficeStore }) {
       <BoardNotice store={store} />
       <div className="flex min-h-0 flex-1 gap-2 overflow-x-auto p-2">
         {columns.map((column) => (
-          <Column key={column.id} name={column.name} tasks={column.tasks} renderCard={renderCard} />
+          <Column
+            key={column.id}
+            name={column.name}
+            tasks={column.tasks}
+            renderCard={renderCard}
+            {...dropProps(column.id)}
+          />
         ))}
       </div>
     </section>

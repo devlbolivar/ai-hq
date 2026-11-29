@@ -89,8 +89,13 @@ export type BrandKitFocus = 'default' | 'missing';
 export type BoardView = 'status' | 'network';
 
 /** Task dialog open over the office (ui-contract "Formulario de tarea", "Detalle y revisión"). */
+/** Sub-dialog the detail opens with, when it comes from a drop or the move menu (FR-031). */
+export type TaskAction =
+  'assign' | 'edit' | 'approve' | 'changes' | 'reject' | 'schedule' | 'publish' | 'unschedule';
+
 export type TaskDialog =
-  { readonly kind: 'new' } | { readonly kind: 'detail'; readonly taskId: string };
+  | { readonly kind: 'new' }
+  | { readonly kind: 'detail'; readonly taskId: string; readonly action?: TaskAction };
 
 /** Board notice: a rejected action or a failed save, with "Reintentar" when it can be repeated. */
 export interface TaskNotice {
@@ -181,7 +186,7 @@ export interface OfficeState {
   setBoardView(view: BoardView): void;
   /** `N` / "Nueva tarea": opens the form, and the board if it was closed. */
   openNewTask(): void;
-  openTaskDetail(taskId: string): void;
+  openTaskDetail(taskId: string, action?: TaskAction): void;
   closeTaskDialog(): void;
   startTaskDrag(taskId: string): void;
   /** Ignores ids that are not in the team. */
@@ -439,7 +444,8 @@ export function createOfficeStore({
     toggleBoard: () => set((state) => ({ boardOpen: !state.boardOpen })),
     setBoardView: (boardView) => set({ boardView }),
     openNewTask: () => set({ boardOpen: true, taskDialog: { kind: 'new' } }),
-    openTaskDetail: (taskId) => set({ taskDialog: { kind: 'detail', taskId } }),
+    openTaskDetail: (taskId, action) =>
+      set({ taskDialog: { kind: 'detail', taskId, ...(action ? { action } : {}) } }),
     closeTaskDialog: () => set({ taskDialog: null }),
     startTaskDrag: (taskId) => set({ dragTaskId: taskId, dropTargetAgentId: null }),
     setDropTarget: (agentId) =>

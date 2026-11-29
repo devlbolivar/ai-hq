@@ -3,7 +3,7 @@ import { useStore } from 'zustand';
 import { NETWORKS, TASK_LIMITS, canStartRound, type ContentTask } from '@ai-hq/domain';
 import { useBrandKit } from '../../api/brandKit';
 import { useTaskCommand, type TaskEnvelope, type TaskMutationResult } from '../../api/contentTasks';
-import type { OfficeStore } from '../../state/store';
+import type { OfficeStore, TaskAction } from '../../state/store';
 import { BUTTON, INPUT, PRIMARY_BUTTON } from '../brandKit/styles';
 import { DraftView } from './DraftView';
 import { FeedbackDialog } from './FeedbackDialog';
@@ -21,13 +21,27 @@ type Modal = 'approve' | 'changes' | 'reject' | null;
  * The draft of a task with versions (review and later): phone preview of the chosen version, its
  * data, violations and notes; in "En revisión", the decisions (US3, FR-021–FR-026).
  */
-export function ReviewPanel({ store, envelope }: { store: OfficeStore; envelope: TaskEnvelope }) {
+export function ReviewPanel({
+  store,
+  envelope,
+  action,
+}: {
+  store: OfficeStore;
+  envelope: TaskEnvelope;
+  /** Opened from a drop or "Mover…": the decision dialog to show first. */
+  action?: TaskAction | undefined;
+}) {
   const { task } = envelope;
   const latest = task.outputs.length;
   const team = useStore(store, (s) => s.team);
   const { data: kit } = useBrandKit();
   const [shown, setShown] = useState(latest);
-  const [modal, setModal] = useState<Modal>(null);
+  const [modal, setModal] = useState<Modal>(() =>
+    envelope.task.status === 'review' &&
+    (action === 'approve' || action === 'changes' || action === 'reject')
+      ? action
+      : null,
+  );
   const [failure, setFailure] = useState<string | null>(null);
   const approve = useTaskCommand('approve');
   const requestChanges = useTaskCommand('request-changes');

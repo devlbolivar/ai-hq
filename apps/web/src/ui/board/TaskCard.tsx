@@ -1,4 +1,4 @@
-import type { CSSProperties, DragEvent } from 'react';
+import type { CSSProperties, DragEvent, ReactNode } from 'react';
 import {
   FORMAT_LABELS,
   NETWORKS,
@@ -24,6 +24,8 @@ export interface TaskCardProps {
   onOpen(): void;
   onDragStart?(taskId: string): void;
   onDragEnd?(): void;
+  /** "Mover…" menu, above the card's own button. */
+  readonly menu?: ReactNode;
 }
 
 const PHASE_LABELS: Record<TaskPhase['kind'], string | null> = {
@@ -51,6 +53,7 @@ export function TaskCard({
   onOpen,
   onDragStart,
   onDragEnd,
+  menu,
 }: TaskCardProps) {
   const latest = task.outputs.at(-1);
   const violations = latest?.violations.length ?? 0;
@@ -71,6 +74,7 @@ export function TaskCard({
       onDragEnd={() => onDragEnd?.()}
       className="relative mb-1.5 rounded-md border border-slate-700 bg-slate-900 p-2 text-xs shadow"
     >
+      {menu ? <div className="float-right ml-1">{menu}</div> : null}
       <button
         type="button"
         onClick={onOpen}

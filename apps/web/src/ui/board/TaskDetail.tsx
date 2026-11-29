@@ -10,7 +10,7 @@ import {
 } from '@ai-hq/domain';
 import { useBrandKit } from '../../api/brandKit';
 import { useContentTasks, useDeleteTask, type TaskEnvelope } from '../../api/contentTasks';
-import { officeStore, type OfficeStore } from '../../state/store';
+import { officeStore, type OfficeStore, type TaskAction } from '../../state/store';
 import { ConfirmDialog } from '../brandKit/ConfirmDialog';
 import { BUTTON } from '../brandKit/styles';
 import { AssignDialog } from './AssignDialog';
@@ -69,10 +69,18 @@ export function historyEntries(
 export function TaskDetail({ store = officeStore }: { store?: OfficeStore }) {
   const dialog = useStore(store, (s) => s.taskDialog);
   if (dialog?.kind !== 'detail') return null;
-  return <OpenDetail store={store} taskId={dialog.taskId} />;
+  return <OpenDetail store={store} taskId={dialog.taskId} action={dialog.action} />;
 }
 
-function OpenDetail({ store, taskId }: { store: OfficeStore; taskId: string }) {
+function OpenDetail({
+  store,
+  taskId,
+  action,
+}: {
+  store: OfficeStore;
+  taskId: string;
+  action: TaskAction | undefined;
+}) {
   const query = useContentTasks();
   const close = () => store.getState().closeTaskDialog();
   const envelope = query.data?.find((e) => e.task.id === taskId);
@@ -91,24 +99,26 @@ function OpenDetail({ store, taskId }: { store: OfficeStore; taskId: string }) {
       </TaskDialog>
     );
   }
-  return <Detail store={store} envelope={envelope} onClose={close} />;
+  return <Detail store={store} envelope={envelope} action={action} onClose={close} />;
 }
 
 function Detail({
   store,
   envelope,
+  action,
   onClose,
 }: {
   store: OfficeStore;
   envelope: TaskEnvelope;
+  action: TaskAction | undefined;
   onClose(): void;
 }) {
   const { task } = envelope;
   const team = useStore(store, (s) => s.team);
   const { data: kit } = useBrandKit();
   const remove = useDeleteTask();
-  const [editing, setEditing] = useState(false);
-  const [assigning, setAssigning] = useState(false);
+  const [editing, setEditing] = useState(action === 'edit');
+  const [assigning, setAssigning] = useState(action === 'assign');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -161,7 +171,7 @@ function Detail({
       ) : null}
 
       <BlockedNotice store={store} envelope={envelope} />
-      <ReviewPanel key={task.id} store={store} envelope={envelope} />
+      <ReviewPanel key={task.id} store={store} envelope={envelope} action={action} />
 
       <h3 className="mt-4 text-sm font-semibold">Historial</h3>
       <ol aria-label="Historial" className="mt-1 space-y-0.5 text-xs text-slate-300">
