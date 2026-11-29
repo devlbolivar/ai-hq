@@ -41,6 +41,7 @@ export type CommandName = keyof CommandBodies;
 
 export const STALE_MESSAGE = 'La tarea cambió en otra pestaña';
 export const SAVE_FAILED_MESSAGE = 'No se pudo guardar';
+export const NOT_FOUND_MESSAGE = 'La tarea ya no existe';
 
 /** Outcome of a task write: the saved task (`null` after a delete) or why it was not saved. */
 export type TaskMutationResult =
@@ -66,6 +67,7 @@ export type TaskMutationResult =
     }
   | { readonly ok: false; readonly kind: 'invalid'; readonly issues: readonly Issue[] }
   | { readonly ok: false; readonly kind: 'limit'; readonly message: string }
+  | { readonly ok: false; readonly kind: 'not_found'; readonly message: string }
   | { readonly ok: false; readonly kind: 'save_failed'; readonly message: string };
 
 export type TaskFailure = Extract<TaskMutationResult, { ok: false }>;
@@ -122,6 +124,8 @@ async function write(path: string, init: RequestInit, ok: number): Promise<TaskM
   if (response.status === ok) {
     return { ok: true, task: ok === 204 ? null : parseBody(taskEnvelopeSchema, response) };
   }
+  // Deleted or replaced elsewhere (another tab, an import): not a transient failure.
+  if (response.status === 404) return { ok: false, kind: 'not_found', message: NOT_FOUND_MESSAGE };
   return failureOf(response);
 }
 
@@ -148,6 +152,9 @@ function useCacheWriter(removedId?: (vars: never) => string) {
       else if (removedId) await applyToCache(client, { remove: removedId(vars as never) });
     } else if (result.kind === 'stale') {
       await applyToCache(client, { upsert: result.current });
+    } else if (result.kind === 'not_found') {
+      const taskId = (vars as { taskId?: unknown } | undefined)?.taskId;
+      if (typeof taskId === 'string') await applyToCache(client, { remove: taskId });
     }
   };
 }
