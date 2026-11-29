@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { brandKitStatusFromCache } from '../api/brandKit';
+import { TASKS_QUERY_KEY, type TaskEnvelope } from '../api/contentTasks';
 import { Application, Container, Graphics, type Ticker } from 'pixi.js';
 import {
   agentColorHex,
@@ -223,6 +224,7 @@ export function OfficeCanvas({ store = officeStore }: { store?: OfficeStore }) {
     const app = new Application();
     const hook = installTestHook(window, store, import.meta.env, {
       brandKitState: () => brandKitStatusFromCache(queryClient),
+      contentTasks: () => queryClient.getQueryData<TaskEnvelope[]>(TASKS_QUERY_KEY) ?? [],
     });
     let disposed = false;
     let initialized = false;

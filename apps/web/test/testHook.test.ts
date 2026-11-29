@@ -464,7 +464,7 @@ describe('content task readers (004, ui-contract "Hook de pruebas")', () => {
         revision: 2,
       },
     ]);
-    controls.dispose();
+    controls?.dispose();
     const { hook } = install();
     expect(hook.contentTasks()).toEqual([]);
   });

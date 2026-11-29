@@ -32,7 +32,7 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      testIgnore: ['perf.spec.ts', 'brand-kit.spec.ts'],
+      testIgnore: ['perf.spec.ts', 'brand-kit.spec.ts', 'content.spec.ts'],
     },
     {
       name: 'brand-kit',
@@ -42,9 +42,17 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
     {
+      // 004 content pipeline: serial, on top of the brand kit saved by 'brand-kit'.
+      name: 'content',
+      dependencies: ['brand-kit'],
+      testMatch: 'content.spec.ts',
+      fullyParallel: false,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    {
       // Runs after every other e2e so that the frame rate is not shared with parallel workers.
       name: 'perf',
-      dependencies: ['brand-kit'],
+      dependencies: ['content'],
       testMatch: 'perf.spec.ts',
       use: { ...devices['Desktop Chrome'], channel: 'chromium', launchOptions: { args: gpuArgs } },
     },
