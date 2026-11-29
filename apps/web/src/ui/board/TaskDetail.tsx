@@ -15,6 +15,7 @@ import { ConfirmDialog } from '../brandKit/ConfirmDialog';
 import { BUTTON } from '../brandKit/styles';
 import { AssignDialog } from './AssignDialog';
 import { BlockedNotice } from './BlockedNotice';
+import { OutputActions } from './OutputActions';
 import { ReviewPanel } from './ReviewDialog';
 import { TaskDialog } from './TaskDialog';
 import { TaskForm } from './TaskForm';
@@ -179,6 +180,7 @@ function Detail({
 
       <BlockedNotice store={store} envelope={envelope} />
       <ReviewPanel key={task.id} store={store} envelope={envelope} action={action} />
+      <OutputActions key={`out-${task.id}`} envelope={envelope} action={action} />
 
       <h3 className="mt-4 text-sm font-semibold">Historial</h3>
       <ol aria-label="Historial" className="mt-1 space-y-0.5 text-xs text-slate-300">

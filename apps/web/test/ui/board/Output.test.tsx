@@ -53,7 +53,10 @@ function setup(task: ContentTask, action?: TaskAction) {
   const store = createOfficeStore({ viewport: { width: 1280, height: 800 }, paused: true });
   store.getState().openTaskDetail(task.id, action);
   renderWithClient(<TaskDetail store={store} />);
-  return { fake, store, user: userEvent.setup() };
+  const user = userEvent.setup();
+  // user-event installs its own clipboard stub: ours goes on top of it.
+  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+  return { fake, store, user };
 }
 
 describe('copy and export (US5-1–US5-3, FR-033–FR-035)', () => {
