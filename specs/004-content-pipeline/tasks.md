@@ -47,7 +47,8 @@ Monorepo pnpm (plan.md): `packages/domain/{src,test}/content`, `packages/shared/
 **Purpose**: partir de una línea base en verde (constitución: no se empieza con tests en rojo). Sin
 dependencias nuevas (plan).
 
-- [ ] T001 Baseline on the `004-content-pipeline` branch: `pnpm install --offline`, then `pnpm lint && pnpm typecheck && pnpm test` green (Vitest alone, never alongside e2e); record the counts in the session notes; no code change
+- [x] T001 Baseline on the `004-content-pipeline` branch: `pnpm install --offline`, then `pnpm lint && pnpm typecheck && pnpm test` green (Vitest alone, never alongside e2e); record the counts in the session notes; no code change
+> Baseline (Claude, 2026-11-29): `pnpm install --offline` stops with `ERR_PNPM_IGNORED_BUILDS` (esbuild build script, pnpm 12) but the existing `node_modules` is complete; lint, typecheck and `pnpm test` green — 94 files, 1150 tests.
 
 ---
 
