@@ -89,7 +89,7 @@ T018–T022; mientras hace el B, Claude hace T040–T042.
 
 ### Integración del Bloque A (Claude)
 
-- [ ] T023 Merge the Block A bundle (`merge: integrate Codex content domain`), marking T002–T017; RED→GREEN: add the content functions and constants of contracts/domain-api.md to `packages/domain/test/exports.test.ts` and re-export `content/*` from `packages/domain/src/index.ts`; `pnpm exec vitest run --project domain` and coverage of `packages/domain/src/content/**` ≥ 95 %
+- [x] T023 Merge the Block A bundle (`merge: integrate Codex content domain`), marking T002–T017; RED→GREEN: add the content functions and constants of contracts/domain-api.md to `packages/domain/test/exports.test.ts` and re-export `content/*` from `packages/domain/src/index.ts`; `pnpm exec vitest run --project domain` and coverage of `packages/domain/src/content/**` ≥ 95 %
 
 ### Bloque B — contratos y servidor (Codex, después de T023)
 
