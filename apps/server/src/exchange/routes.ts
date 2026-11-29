@@ -4,11 +4,15 @@ import { Hono } from 'hono';
 import { EXPORT_FORMAT, EXPORT_VERSION, parseExportFile } from '@ai-hq/shared';
 import type { ImportResponse, Issue } from '@ai-hq/shared';
 import type { AppOptions } from '../app';
+import type { BrandKitRepository } from '../brandKit/repository';
 import type { TaskRecord } from '../content/repository';
 import { localDate } from '../date';
 import type { WriteQueue } from '../db/client';
 
-export function exchangeRoutes({ repository, contentTasks, clock, transaction }: AppOptions, queue: WriteQueue) {
+export function exchangeRoutes(
+  { repository, contentTasks, clock, transaction }: AppOptions,
+  queue: WriteQueue,
+) {
   const routes = new Hono();
 
   routes.get('/export', async (c) => {
@@ -23,7 +27,10 @@ export function exchangeRoutes({ repository, contentTasks, clock, transaction }:
           return c.json({ error: 'invalid_tasks', issues: rows.issues }, 409);
 
         const now = clock();
-        c.header('Content-Disposition', 'attachment; filename="ai-hq-export-' + localDate(now) + '.json"');
+        c.header(
+          'Content-Disposition',
+          'attachment; filename="ai-hq-export-' + localDate(now) + '.json"',
+        );
         return c.json({
           format: EXPORT_FORMAT,
           version: EXPORT_VERSION,
@@ -48,24 +55,30 @@ export function exchangeRoutes({ repository, contentTasks, clock, transaction }:
     try {
       return await queue(async () => {
         const now = clock().toISOString();
-        const tasks = entries?.map(({ task }): ContentTask => task.status === 'drafting'
-          ? { ...task, blocked: { reason: 'imported', missing: [], at: now } }
-          : task);
-        if (tasks && (!contentTasks || !transaction))
-          return c.json({ error: 'write_failed' }, 500);
+        const tasks = entries?.map(({ task }): ContentTask =>
+          task.status === 'drafting'
+            ? { ...task, blocked: { reason: 'imported', missing: [], at: now } }
+            : task,
+        );
+        if (tasks && (!contentTasks || !transaction)) return c.json({ error: 'write_failed' }, 500);
 
         const issues: Issue[] = [];
         tasks?.forEach((task, index) => {
-          if (taskByteSize(task) > TASK_MAX_BYTES) issues.push({
-            path: ['sections', 'contentTasks', index, 'task'],
-            code: 'task_too_large',
-            message: 'La tarea supera el tamaño máximo al aplicar el bloqueo de importación.',
-          });
+          if (taskByteSize(task) > TASK_MAX_BYTES)
+            issues.push({
+              path: ['sections', 'contentTasks', index, 'task'],
+              code: 'task_too_large',
+              message: 'La tarea supera el tamaño máximo al aplicar el bloqueo de importación.',
+            });
         });
         if (issues.length) return c.json({ error: 'invalid_export', issues }, 400);
 
         const save = async () => {
-          const result: Omit<ImportResponse, 'contentTasks'> & { contentTasks?: TaskRecord[] } = { imported: [] };
+          const result: {
+            imported: ImportResponse['imported'];
+            brandKit?: Awaited<ReturnType<BrandKitRepository['save']>>;
+            contentTasks?: TaskRecord[];
+          } = { imported: [] };
           if (sections.brandKit) result.brandKit = await repository.save(sections.brandKit, now);
           if (tasks && contentTasks) result.contentTasks = await contentTasks.replaceAll(tasks);
           for (const key of Object.keys(sections)) {

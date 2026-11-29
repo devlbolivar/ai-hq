@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { createServer, IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
 import { serve } from '@hono/node-server';
@@ -6,12 +7,16 @@ import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { openDatabase } from '../src/db/client';
 import { startServer } from '../src/server';
-import { input, readyKit } from './contentFixtures';
+import { input, now, readyKit, taskId } from './contentFixtures';
 
 vi.mock('@hono/node-server', { spy: true });
+vi.mock('node:crypto', { spy: true });
 vi.mock('../src/db/client', { spy: true });
 
-afterEach(() => vi.resetAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.resetAllMocks();
+});
 
 function trackDatabase() {
   const database = openDatabase(':memory:');
@@ -39,6 +44,10 @@ describe('startServer', () => {
   });
 
   it('reports the bound port and closes the adapter and database once', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(now);
+    const id = taskId(1) as ReturnType<typeof randomUUID>;
+    vi.mocked(randomUUID).mockReturnValueOnce(id);
     const database = trackDatabase();
     const listener = createServer();
     vi.spyOn(listener, 'address').mockReturnValue({
@@ -73,7 +82,9 @@ describe('startServer', () => {
       return response;
     }
     const json = (method: string, value: unknown) => ({
-      method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(value),
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(value),
     });
     const tasks = await request('tasks');
     expect(tasks.status).toBe(200);
@@ -87,12 +98,20 @@ describe('startServer', () => {
     const created = await request('tasks', json('POST', input));
     expect(created.status).toBe(201);
     const { task } = taskEnvelopeSchema.parse(await created.json());
-    expect(task.id).toMatch(/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/);
-    expect(Number.isFinite(Date.parse(task.createdAt))).toBe(true);
+    expect(task.id).toBe(id);
+    expect(task.createdAt).toBe(now);
     const path = 'tasks/' + task.id;
-    expect((await request(path + '/assign', json('POST', {
-      agentId: 'copywriter', expectedRevision: 1,
-    }))).status).toBe(200);
+    expect(
+      (
+        await request(
+          path + '/assign',
+          json('POST', {
+            agentId: 'copywriter',
+            expectedRevision: 1,
+          }),
+        )
+      ).status,
+    ).toBe(200);
     const produced = await request(path + '/produce', json('POST', { expectedRevision: 2 }));
     expect(produced.status).toBe(200);
     expect(taskEnvelopeSchema.parse(await produced.json()).task.outputs).toMatchObject([

@@ -8,7 +8,9 @@ import { openDatabase } from '../src/db/client';
 import { contentTasksTable } from '../src/db/schema';
 import { now, taskFixture, taskId } from './contentFixtures';
 
-it('lists in creation order and guards updates and deletions by revision', async ({ onTestFinished }) => {
+it('lists in creation order and guards updates and deletions by revision', async ({
+  onTestFinished,
+}) => {
   const { db, close } = openDatabase(':memory:');
   onTestFinished(close);
   const repo = createContentTaskRepository(db);
@@ -18,7 +20,13 @@ it('lists in creation order and guards updates and deletions by revision', async
   expect(await repo.insert(late)).toEqual({ task: late, revision: 1 });
   await repo.insert(early);
   expect(await repo.count()).toBe(2);
-  expect(await repo.list()).toEqual({ state: 'stored', tasks: [{ task: early, revision: 1 }, { task: late, revision: 1 }] });
+  expect(await repo.list()).toEqual({
+    state: 'stored',
+    tasks: [
+      { task: early, revision: 1 },
+      { task: late, revision: 1 },
+    ],
+  });
   expect(await repo.get(early.id)).toEqual({ state: 'stored', task: early, revision: 1 });
 
   const edited = { ...early, title: 'Nueva' };
@@ -29,7 +37,9 @@ it('lists in creation order and guards updates and deletions by revision', async
   expect(await repo.count()).toBe(1);
 });
 
-it('replaces rows, bumps retained ids and persists across reopening', async ({ onTestFinished }) => {
+it('replaces rows, bumps retained ids and persists across reopening', async ({
+  onTestFinished,
+}) => {
   const directory = mkdtempSync(join(tmpdir(), 'ai-hq-tasks-'));
   onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
   const path = join(directory, 'tasks.sqlite');
@@ -43,7 +53,8 @@ it('replaces rows, bumps retained ids and persists across reopening', async ({ o
     await repo.update(original, 1);
     await repo.insert(taskFixture(2));
     expect(await first.transaction(() => repo.replaceAll([replacement, newTask]))).toEqual([
-      { task: replacement, revision: 3 }, { task: newTask, revision: 1 },
+      { task: replacement, revision: 3 },
+      { task: newTask, revision: 1 },
     ]);
   } finally {
     first.close();
@@ -67,11 +78,25 @@ it.each([
   try {
     const repo = createContentTaskRepository(db);
     const id = taskId(1);
-    await db.insert(contentTasksTable).values({ id, data, revision: 1, createdAt: now, updatedAt: now });
-    expect(await repo.get(id)).toMatchObject({ state: 'invalid', issues: expect.arrayContaining([expect.objectContaining({ code })]) });
-    expect(await repo.list()).toMatchObject({ state: 'invalid', issues: expect.arrayContaining([expect.objectContaining({ code })]) });
-    await db.update(contentTasksTable).set({ data: JSON.stringify(taskFixture()), revision: 0 }).where(eq(contentTasksTable.id, id));
-    expect(await repo.get(id)).toMatchObject({ state: 'invalid', issues: [{ path: ['revision'], code: 'invalid_shape' }] });
+    await db
+      .insert(contentTasksTable)
+      .values({ id, data, revision: 1, createdAt: now, updatedAt: now });
+    expect(await repo.get(id)).toMatchObject({
+      state: 'invalid',
+      issues: expect.arrayContaining([expect.objectContaining({ code })]),
+    });
+    expect(await repo.list()).toMatchObject({
+      state: 'invalid',
+      issues: expect.arrayContaining([expect.objectContaining({ code })]),
+    });
+    await db
+      .update(contentTasksTable)
+      .set({ data: JSON.stringify(taskFixture()), revision: 0 })
+      .where(eq(contentTasksTable.id, id));
+    expect(await repo.get(id)).toMatchObject({
+      state: 'invalid',
+      issues: [{ path: ['revision'], code: 'invalid_shape' }],
+    });
   } finally {
     close();
   }

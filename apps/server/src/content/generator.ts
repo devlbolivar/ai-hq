@@ -6,5 +6,9 @@ export interface DraftGenerator {
 }
 
 export function createProvisionalDraftGenerator(): DraftGenerator {
-  return { async generate(request) { return buildProvisionalDraft(request); } };
+  return {
+    async generate(request) {
+      return buildProvisionalDraft(request);
+    },
+  };
 }

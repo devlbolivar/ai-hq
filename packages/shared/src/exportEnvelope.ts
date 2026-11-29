@@ -1,7 +1,10 @@
 import { marketingTeam, TASK_LIMITS } from '@ai-hq/domain';
 import { z } from 'zod';
 import {
-  canonicalBrandKitSchema, dateTimeSchema, parseBrandKit, shapeIssues, unknownKeyIssue,
+  canonicalBrandKitSchema,
+  dateTimeSchema,
+  parseBrandKit,
+  unknownKeyIssue,
 } from './brandKit';
 import type { Issue } from './brandKit';
 import { contentTaskSchema, parseStoredTask } from './contentTask';
@@ -20,7 +23,9 @@ export const aiHqExportSchema = z.strictObject({
   format: z.literal(EXPORT_FORMAT),
   version: z.literal(EXPORT_VERSION),
   exportedAt: dateTimeSchema,
-  sections: sectionsSchema.refine(({ brandKit, contentTasks }) => brandKit !== undefined || contentTasks !== undefined),
+  sections: sectionsSchema.refine(
+    ({ brandKit, contentTasks }) => brandKit !== undefined || contentTasks !== undefined,
+  ),
 });
 
 export type AiHqExport = z.infer<typeof aiHqExportSchema>;
@@ -44,11 +49,19 @@ const knownAgents = new Set(marketingTeam.map(({ id }) => id));
 function parseTasks(input: unknown, issues: Issue[]) {
   const entries = z.array(z.unknown()).safeParse(input);
   if (!entries.success) {
-    issues.push({ path: taskListPath, code: 'invalid_shape', message: 'La sección debe ser una lista.' });
+    issues.push({
+      path: taskListPath,
+      code: 'invalid_shape',
+      message: 'La sección debe ser una lista.',
+    });
     return [];
   }
   if (entries.data.length > TASK_LIMITS.tasks) {
-    issues.push({ path: taskListPath, code: 'too_many', message: 'El archivo admite hasta 200 tareas.' });
+    issues.push({
+      path: taskListPath,
+      code: 'too_many',
+      message: 'El archivo admite hasta 200 tareas.',
+    });
   }
 
   const ids = new Set<string>();
@@ -66,12 +79,13 @@ function parseTasks(input: unknown, issues: Issue[]) {
     const taskPath = [...path, 'task'];
     const add = (code: Issue['code'], tail: Issue['path'], message: string) =>
       issues.push({ code, path: [...taskPath, ...tail], message });
-    const shape = contentTaskSchema.safeParse(entry.task);
-    if (!shape.success) {
-      for (const issue of shapeIssues(shape.error)) add(issue.code, issue.path, issue.message);
-      continue;
+    const parsed = parseStoredTask(entry.task);
+    if (!parsed.ok) {
+      for (const issue of parsed.issues) add(issue.code, issue.path, issue.message);
     }
-    const { id, assigneeId, status, outputs, handoffs } = shape.data;
+    const shapedTask = parsed.ok ? parsed.task : contentTaskSchema.safeParse(entry.task).data;
+    if (!shapedTask) continue;
+    const { id, assigneeId, status, outputs, handoffs } = shapedTask;
     if (ids.has(id)) add('duplicate_id', ['id'], 'El identificador está repetido.');
     ids.add(id);
     const checkAgent = (agent: string, tail: Issue['path']) => {
@@ -80,7 +94,8 @@ function parseTasks(input: unknown, issues: Issue[]) {
     if (assigneeId !== null) {
       checkAgent(assigneeId, ['assigneeId']);
       if (status === 'drafting') {
-        if (busy.has(assigneeId)) add('agent_busy', ['assigneeId'], 'El agente ya está redactando otra tarea.');
+        if (busy.has(assigneeId))
+          add('agent_busy', ['assigneeId'], 'El agente ya está redactando otra tarea.');
         busy.add(assigneeId);
       }
     }
@@ -90,14 +105,14 @@ function parseTasks(input: unknown, issues: Issue[]) {
       checkAgent(toAgentId, ['handoffs', j, 'toAgentId']);
     });
 
-    const parsed = parseStoredTask(entry.task);
     if (parsed.ok) tasks.push({ task: parsed.task });
-    else for (const issue of parsed.issues) add(issue.code, issue.path, issue.message);
   }
   return tasks;
 }
 
-export function parseExportFile(text: string): { ok: true; export: AiHqExport | LegacyExport } | ExportFailure {
+export function parseExportFile(
+  text: string,
+): { ok: true; export: AiHqExport | LegacyExport } | ExportFailure {
   let input: unknown;
   try {
     input = JSON.parse(text);
@@ -136,19 +151,30 @@ export function parseExportFile(text: string): { ok: true; export: AiHqExport | 
     if (key === 'brandKit') {
       const kit = parseBrandKit(sections.brandKit);
       if (kit.ok) parsed.brandKit = kit.brandKit;
-      else for (const issue of kit.issues)
-        issues.push({ ...issue, path: ['sections', 'brandKit', ...issue.path] });
+      else
+        for (const issue of kit.issues)
+          issues.push({ ...issue, path: ['sections', 'brandKit', ...issue.path] });
     }
     if (version === 2 && key === 'contentTasks')
       parsed.contentTasks = parseTasks(sections.contentTasks, issues);
   }
   if (version === 1 && !Object.hasOwn(sections, 'brandKit')) {
     issues.push({
-      path: ['sections', 'brandKit'], code: 'missing_section', message: 'Falta la sección del brand kit.',
+      path: ['sections', 'brandKit'],
+      code: 'missing_section',
+      message: 'Falta la sección del brand kit.',
     });
   }
-  if (version === 2 && !Object.hasOwn(sections, 'brandKit') && !Object.hasOwn(sections, 'contentTasks')) {
-    issues.push({ path: ['sections'], code: 'missing_section', message: 'Falta una sección de importación.' });
+  if (
+    version === 2 &&
+    !Object.hasOwn(sections, 'brandKit') &&
+    !Object.hasOwn(sections, 'contentTasks')
+  ) {
+    issues.push({
+      path: ['sections'],
+      code: 'missing_section',
+      message: 'Falta una sección de importación.',
+    });
   }
   if (!exportedAt.success || issues.length) return { ok: false, issues };
 

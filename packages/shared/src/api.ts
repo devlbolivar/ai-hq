@@ -28,7 +28,13 @@ export const errorResponseSchema = z.strictObject({
 });
 
 export const invalidResponseSchema = z.strictObject({
-  error: z.enum(['invalid_brand_kit', 'invalid_export', 'invalid_request', 'invalid_task', 'invalid_tasks']),
+  error: z.enum([
+    'invalid_brand_kit',
+    'invalid_export',
+    'invalid_request',
+    'invalid_task',
+    'invalid_tasks',
+  ]),
   issues: z.array(issueSchema),
 });
 

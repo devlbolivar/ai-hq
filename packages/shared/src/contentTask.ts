@@ -1,5 +1,10 @@
 import {
-  DRAFT_KIND, PRIORITIES, TASK_STATUSES, normalizeTaskInput, validateDraftOutput, validateStoredTask,
+  DRAFT_KIND,
+  PRIORITIES,
+  TASK_STATUSES,
+  normalizeTaskInput,
+  validateDraftOutput,
+  validateStoredTask,
   validateTaskInput,
 } from '@ai-hq/domain';
 import type { ContentFormat, DraftIssue, TaskIssue } from '@ai-hq/domain';
@@ -14,10 +19,18 @@ const ratio = z.enum(['9:16', '4:5', '1:1', '16:9']);
 const revision = z.int().min(1);
 
 export const taskInputShapeSchema = z.strictObject({
-  title: text, brief: text, platform: text, format: text, pillar: text, priority: text,
-  dueDate: optionalText, tags: textList,
+  title: text,
+  brief: text,
+  platform: text,
+  format: text,
+  pillar: text,
+  priority: text,
+  dueDate: optionalText,
+  tags: textList,
 });
-export const taskPatchShapeSchema = taskInputShapeSchema.partial().extend({ expectedRevision: revision });
+export const taskPatchShapeSchema = taskInputShapeSchema
+  .partial()
+  .extend({ expectedRevision: revision });
 
 function domainIssues(issues: readonly (TaskIssue | DraftIssue)[]) {
   return issues.map((issue) => issueSchema.parse(issue));
@@ -33,15 +46,30 @@ export function parseTaskInput(input: unknown, ctx: Parameters<typeof validateTa
 }
 
 export const draftOutputShapeSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('text'), text, hashtags: textList, aspectRatio: ratio.nullable() }),
+  z.strictObject({
+    kind: z.literal('text'),
+    text,
+    hashtags: textList,
+    aspectRatio: ratio.nullable(),
+  }),
   z.strictObject({ kind: z.literal('thread'), posts: textList, hashtags: textList }),
   z.strictObject({
-    kind: z.literal('video'), title: text, hook: text, beats: textList, cta: text,
-    durationSec: z.int(), aspectRatio: ratio, caption: text, hashtags: textList,
+    kind: z.literal('video'),
+    title: text,
+    hook: text,
+    beats: textList,
+    cta: text,
+    durationSec: z.int(),
+    aspectRatio: ratio,
+    caption: text,
+    hashtags: textList,
   }),
   z.strictObject({
-    kind: z.literal('carousel'), slides: z.array(z.strictObject({ title: text, body: text })),
-    aspectRatio: ratio, caption: text, hashtags: textList,
+    kind: z.literal('carousel'),
+    slides: z.array(z.strictObject({ title: text, body: text })),
+    aspectRatio: ratio,
+    caption: text,
+    hashtags: textList,
   }),
 ]);
 
@@ -58,7 +86,10 @@ export function parseDraftOutput(format: ContentFormat, input: unknown) {
 }
 
 export const gateBlockReasonSchema = z.enum([
-  'brand_incomplete', 'network_unavailable', 'brand_kit_missing', 'brand_kit_invalid',
+  'brand_incomplete',
+  'network_unavailable',
+  'brand_kit_missing',
+  'brand_kit_invalid',
 ]);
 
 export const contentTaskSchema = taskInputShapeSchema.extend({
@@ -68,24 +99,53 @@ export const contentTaskSchema = taskInputShapeSchema.extend({
   priority: z.enum(PRIORITIES),
   status,
   assigneeId: optionalText,
-  blocked: z.strictObject({
-    reason: z.enum([...gateBlockReasonSchema.options, 'imported']), missing: textList, at: text,
-  }).nullable(),
-  outputs: z.array(z.strictObject({
-    version: z.int(), agentId: text, source: z.literal('simulated'), basedOn: z.int().nullable(),
-    content: draftOutputShapeSchema, notes: textList, createdAt: text,
-    violations: z.array(z.strictObject({
-      rule: z.enum(['text_length', 'hashtags', 'duration', 'slides', 'posts', 'aspect_ratio']),
-      field: text, actual: z.union([z.int(), text]), limit: z.union([z.int(), text]), message: text,
-    })),
-  })),
+  blocked: z
+    .strictObject({
+      reason: z.enum([...gateBlockReasonSchema.options, 'imported']),
+      missing: textList,
+      at: text,
+    })
+    .nullable(),
+  outputs: z.array(
+    z.strictObject({
+      version: z.int(),
+      agentId: text,
+      source: z.literal('simulated'),
+      basedOn: z.int().nullable(),
+      content: draftOutputShapeSchema,
+      notes: textList,
+      createdAt: text,
+      violations: z.array(
+        z.strictObject({
+          rule: z.enum(['text_length', 'hashtags', 'duration', 'slides', 'posts', 'aspect_ratio']),
+          field: text,
+          actual: z.union([z.int(), text]),
+          limit: z.union([z.int(), text]),
+          message: text,
+        }),
+      ),
+    }),
+  ),
   approvedVersion: z.int().nullable(),
-  feedback: z.array(z.strictObject({
-    id: text, kind: z.enum(['changes_requested', 'rejected']), text, version: z.int(), at: text,
-  })),
-  handoffs: z.array(z.strictObject({
-    id: text, fromAgentId: text, toAgentId: text, note: text, fromVersion: z.int(), at: text,
-  })),
+  feedback: z.array(
+    z.strictObject({
+      id: text,
+      kind: z.enum(['changes_requested', 'rejected']),
+      text,
+      version: z.int(),
+      at: text,
+    }),
+  ),
+  handoffs: z.array(
+    z.strictObject({
+      id: text,
+      fromAgentId: text,
+      toAgentId: text,
+      note: text,
+      fromVersion: z.int(),
+      at: text,
+    }),
+  ),
   schedule: z.strictObject({ date: text, time: optionalText }).nullable(),
   published: z.strictObject({ at: text, url: optionalText }).nullable(),
   history: z.array(z.strictObject({ from: status.nullable(), to: status, at: text })),
@@ -98,7 +158,9 @@ export function parseStoredTask(input: unknown) {
   if (!shape.success) return { ok: false as const, issues: shapeIssues(shape.error) };
   const issues = domainIssues(validateStoredTask(shape.data));
   // Keep the original property order for lossless exports and byte accounting.
-  return issues.length ? { ok: false as const, issues } : { ok: true as const, task: input as z.infer<typeof contentTaskSchema> };
+  return issues.length
+    ? { ok: false as const, issues }
+    : { ok: true as const, task: input as z.infer<typeof contentTaskSchema> };
 }
 
 export const taskEnvelopeSchema = z.strictObject({ task: contentTaskSchema, revision });
@@ -117,9 +179,15 @@ export const scheduleRequestSchema = command.extend({ date: text, time: optional
 export const unscheduleRequestSchema = command;
 export const publishRequestSchema = command.extend({ url: optionalText });
 export const taskCommandSchemas = {
-  assign: assignRequestSchema, produce: produceRequestSchema, retry: retryRequestSchema,
-  approve: approveRequestSchema, 'request-changes': requestChangesRequestSchema, handoff: handoffRequestSchema,
-  reject: rejectRequestSchema, schedule: scheduleRequestSchema, unschedule: unscheduleRequestSchema,
+  assign: assignRequestSchema,
+  produce: produceRequestSchema,
+  retry: retryRequestSchema,
+  approve: approveRequestSchema,
+  'request-changes': requestChangesRequestSchema,
+  handoff: handoffRequestSchema,
+  reject: rejectRequestSchema,
+  schedule: scheduleRequestSchema,
+  unschedule: unscheduleRequestSchema,
   publish: publishRequestSchema,
 };
 

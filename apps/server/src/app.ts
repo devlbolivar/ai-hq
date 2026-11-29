@@ -18,6 +18,7 @@ export interface AppOptions {
   contentTasks?: ContentTaskRepository;
   generator?: DraftGenerator;
   newId?: () => string;
+  /** Transaction from the database connection shared by both repositories. */
   transaction?: Transaction;
 }
 
@@ -50,7 +51,14 @@ export function createApp(options: AppOptions): Hono {
   const queue = createWriteQueue();
   const { contentTasks, generator, clock, newId, repository } = options;
   if (contentTasks && generator && newId) {
-    const service = createContentService({ repository: contentTasks, brandKit: repository, generator, clock, newId, queue });
+    const service = createContentService({
+      repository: contentTasks,
+      brandKit: repository,
+      generator,
+      clock,
+      newId,
+      queue,
+    });
     app.route('/api', contentRoutes(service, jsonOnly, limitBody(MAX_BODY_BYTES)));
   }
   app.route('/api', brandKitRoutes(options, queue));

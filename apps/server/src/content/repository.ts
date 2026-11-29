@@ -27,7 +27,13 @@ export interface ContentTaskRepository {
 }
 
 function entry(task: ContentTask, revision: number): typeof contentTasksTable.$inferInsert {
-  return { id: task.id, data: JSON.stringify(task), revision, createdAt: task.createdAt, updatedAt: task.updatedAt };
+  return {
+    id: task.id,
+    data: JSON.stringify(task),
+    revision,
+    createdAt: task.createdAt,
+    updatedAt: task.updatedAt,
+  };
 }
 
 function decode(row: typeof contentTasksTable.$inferSelect): StoredTask | InvalidTasks {
@@ -35,17 +41,30 @@ function decode(row: typeof contentTasksTable.$inferSelect): StoredTask | Invali
   try {
     raw = JSON.parse(row.data);
   } catch {
-    return { state: 'invalid', issues: [{ path: [], code: 'invalid_json', message: 'La tarea guardada no contiene JSON válido.' }] };
+    return {
+      state: 'invalid',
+      issues: [
+        { path: [], code: 'invalid_json', message: 'La tarea guardada no contiene JSON válido.' },
+      ],
+    };
   }
   const parsed = parseStoredTask(raw);
   if (!parsed.ok) return { state: 'invalid', issues: parsed.issues };
 
   const issues: Issue[] = [];
   if (!Number.isSafeInteger(row.revision) || row.revision < 1)
-    issues.push({ path: ['revision'], code: 'invalid_shape', message: 'La revisión guardada no es válida.' });
+    issues.push({
+      path: ['revision'],
+      code: 'invalid_shape',
+      message: 'La revisión guardada no es válida.',
+    });
   for (const field of ['id', 'createdAt', 'updatedAt'] as const) {
     if (row[field] !== parsed.task[field])
-      issues.push({ path: [field], code: 'invalid_task', message: 'El documento no coincide con la fila guardada.' });
+      issues.push({
+        path: [field],
+        code: 'invalid_task',
+        message: 'El documento no coincide con la fila guardada.',
+      });
   }
   return issues.length
     ? { state: 'invalid', issues }
@@ -58,19 +77,28 @@ export function createContentTaskRepository(db: SqliteRemoteDatabase): ContentTa
 
   return {
     async list() {
-      const rows = await db.select().from(contentTasksTable).orderBy(asc(contentTasksTable.createdAt)).all();
+      const rows = await db
+        .select()
+        .from(contentTasksTable)
+        .orderBy(asc(contentTasksTable.createdAt))
+        .all();
       const tasks: TaskRecord[] = [];
       const issues: Issue[] = [];
       for (const [index, row] of rows.entries()) {
         const result = decode(row);
         if (result.state === 'stored') tasks.push({ task: result.task, revision: result.revision });
-        else for (const issue of result.issues)
-          issues.push({ ...issue, path: ['tasks', index, ...issue.path] });
+        else
+          for (const issue of result.issues)
+            issues.push({ ...issue, path: ['tasks', index, ...issue.path] });
       }
       return issues.length ? { state: 'invalid', issues } : { state: 'stored', tasks };
     },
     async get(id) {
-      const row = await db.select().from(contentTasksTable).where(eq(contentTasksTable.id, id)).get();
+      const row = await db
+        .select()
+        .from(contentTasksTable)
+        .where(eq(contentTasksTable.id, id))
+        .get();
       return row ? decode(row) : { state: 'missing' };
     },
     async insert(task) {
@@ -79,23 +107,35 @@ export function createContentTaskRepository(db: SqliteRemoteDatabase): ContentTa
     },
     async update(task, expectedRevision) {
       const revision = expectedRevision + 1;
-      const rows = await db.update(contentTasksTable).set(entry(task, revision))
-        .where(atRevision(task.id, expectedRevision)).returning({ id: contentTasksTable.id }).all();
+      const rows = await db
+        .update(contentTasksTable)
+        .set(entry(task, revision))
+        .where(atRevision(task.id, expectedRevision))
+        .returning({ id: contentTasksTable.id })
+        .all();
       return rows.length ? { state: 'stored', task, revision } : { state: 'stale' };
     },
     async remove(id, expectedRevision) {
-      const rows = await db.delete(contentTasksTable).where(atRevision(id, expectedRevision))
-        .returning({ id: contentTasksTable.id }).all();
+      const rows = await db
+        .delete(contentTasksTable)
+        .where(atRevision(id, expectedRevision))
+        .returning({ id: contentTasksTable.id })
+        .all();
       return rows.length ? 'removed' : 'stale';
     },
     async replaceAll(tasks) {
-      const rows = await db.select({ id: contentTasksTable.id, revision: contentTasksTable.revision })
-        .from(contentTasksTable).all();
+      const rows = await db
+        .select({ id: contentTasksTable.id, revision: contentTasksTable.revision })
+        .from(contentTasksTable)
+        .all();
       const revisions = new Map(rows.map(({ id, revision }) => [id, revision]));
       const records = tasks.map((task) => ({ task, revision: (revisions.get(task.id) ?? 0) + 1 }));
       await db.delete(contentTasksTable).run();
       if (records.length)
-        await db.insert(contentTasksTable).values(records.map(({ task, revision }) => entry(task, revision))).run();
+        await db
+          .insert(contentTasksTable)
+          .values(records.map(({ task, revision }) => entry(task, revision)))
+          .run();
       return records;
     },
     count: () => db.$count(contentTasksTable),

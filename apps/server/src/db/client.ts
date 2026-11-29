@@ -13,7 +13,10 @@ export function createWriteQueue(): WriteQueue {
   let tail = Promise.resolve();
   return (write) => {
     const job = tail.then(write);
-    tail = job.then(() => undefined, () => undefined);
+    tail = job.then(
+      () => undefined,
+      () => undefined,
+    );
     return job;
   };
 }

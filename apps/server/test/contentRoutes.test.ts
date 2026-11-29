@@ -15,11 +15,20 @@ async function setup() {
   const contentTasks = createContentTaskRepository(db);
   const generator = { generate: vi.fn(createProvisionalDraftGenerator().generate) };
   await repository.save(readyKit, now);
-  const app = createApp({ repository, contentTasks, generator, clock, newId: nextId(), transaction });
-  const request = (path: string, method = 'GET', body?: unknown) => app.request('/api/tasks' + path, {
-    method, headers: { 'content-type': 'application/json; charset=utf-8' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+  const app = createApp({
+    repository,
+    contentTasks,
+    generator,
+    clock,
+    newId: nextId(),
+    transaction,
   });
+  const request = (path: string, method = 'GET', body?: unknown) =>
+    app.request('/api/tasks' + path, {
+      method,
+      headers: { 'content-type': 'application/json; charset=utf-8' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
   async function create(override = {}) {
     const result = await request('', 'POST', { ...input, ...override });
     expect(result.status).toBe(201);
@@ -33,29 +42,51 @@ async function setup() {
   return { app, close, create, db, request, step, generator };
 }
 
-it('lists, creates, validates, edits and deletes tasks with revisions', async ({ onTestFinished }) => {
+it('lists, creates, validates, edits and deletes tasks with revisions', async ({
+  onTestFinished,
+}) => {
   const { close, create, request, step } = await setup();
   onTestFinished(close);
   expect(taskListResponseSchema.parse(await (await request('')).json())).toEqual({ tasks: [] });
-  const { task: { id } } = await create({ brief: '', pillar: '' });
+  const {
+    task: { id },
+  } = await create({ brief: '', pillar: '' });
   const invalid = await request('', 'POST', { ...input, title: '', priority: 'urgent' });
   expect(invalid.status).toBe(400);
-  expect(await invalid.json()).toMatchObject({ error: 'invalid_task', issues: [{ code: 'required' }, { code: 'invalid_priority' }] });
-  const patch = await request('/' + id, 'PATCH', { brief: input.brief, pillar: input.pillar, expectedRevision: 1 });
+  expect(await invalid.json()).toMatchObject({
+    error: 'invalid_task',
+    issues: [{ code: 'required' }, { code: 'invalid_priority' }],
+  });
+  const patch = await request('/' + id, 'PATCH', {
+    brief: input.brief,
+    pillar: input.pillar,
+    expectedRevision: 1,
+  });
   expect(patch.status).toBe(200);
   expect(await patch.json()).toMatchObject({ task: { status: 'brief' }, revision: 2 });
   const stale = await request('/' + id + '?expectedRevision=1', 'DELETE');
   expect(stale.status).toBe(409);
   expect(await stale.json()).toMatchObject({ error: 'stale_revision', current: { revision: 2 } });
-  for (const query of ['', '?expectedRevision=1e2', '?expectedRevision=2&expectedRevision=2', '?expectedRevision=2&extra=1']) {
+  for (const query of [
+    '',
+    '?expectedRevision=1e2',
+    '?expectedRevision=2&expectedRevision=2',
+    '?expectedRevision=2&extra=1',
+  ]) {
     const invalid = await request('/' + id + query, 'DELETE');
     expect(invalid.status).toBe(400);
-    expect(await invalid.json()).toMatchObject({ error: 'invalid_request', issues: expect.any(Array) });
+    expect(await invalid.json()).toMatchObject({
+      error: 'invalid_request',
+      issues: expect.any(Array),
+    });
   }
   await step(id, 'assign', 2, { agentId: 'copywriter' });
   const forbidden = await request('/' + id + '?expectedRevision=3', 'DELETE');
   expect(forbidden.status).toBe(409);
-  expect(await forbidden.json()).toMatchObject({ error: 'transition_rejected', code: 'invalid_transition' });
+  expect(await forbidden.json()).toMatchObject({
+    error: 'transition_rejected',
+    code: 'invalid_transition',
+  });
   const notEditable = await request('/' + id, 'PATCH', { expectedRevision: 3, title: 'Nuevo' });
   expect(notEditable.status).toBe(409);
   expect(await notEditable.json()).toMatchObject({ code: 'not_editable' });
@@ -68,10 +99,14 @@ it('lists, creates, validates, edits and deletes tasks with revisions', async ({
   expect(await lost.json()).toEqual({ error: 'not_found' });
 });
 
-it('exercises the review, handoff, scheduling and publication endpoints', async ({ onTestFinished }) => {
+it('exercises the review, handoff, scheduling and publication endpoints', async ({
+  onTestFinished,
+}) => {
   const { close, create, step } = await setup();
   onTestFinished(close);
-  const { task: { id } } = await create();
+  const {
+    task: { id },
+  } = await create();
   await step(id, 'assign', 1, { agentId: 'copywriter' });
   await step(id, 'produce', 2);
   await step(id, 'request-changes', 3, { feedback: 'Otro enfoque' });
@@ -79,20 +114,28 @@ it('exercises the review, handoff, scheduling and publication endpoints', async 
   await step(id, 'handoff', 5, { toAgentId: 'designer', note: '' });
   await step(id, 'produce', 6);
   expect((await step(id, 'approve', 7, { confirmViolations: true })).task.status).toBe('approved');
-  expect((await step(id, 'schedule', 8, { date: '2026-11-28', time: '23:59' })).task.status).toBe('scheduled');
+  expect((await step(id, 'schedule', 8, { date: '2026-11-28', time: '23:59' })).task.status).toBe(
+    'scheduled',
+  );
   expect((await step(id, 'unschedule', 9)).task.status).toBe('approved');
-  expect((await step(id, 'publish', 10, { url: 'https://example.com/post' })).task.status).toBe('published');
+  expect((await step(id, 'publish', 10, { url: 'https://example.com/post' })).task.status).toBe(
+    'published',
+  );
   const other = (await create()).task.id;
   await step(other, 'assign', 1, { agentId: 'copywriter' });
   await step(other, 'produce', 2);
   expect((await step(other, 'reject', 3, { reason: '' })).task.status).toBe('rejected');
 });
 
-it('validates media type, UTF-8 byte limit and strict request bodies before reading a row', async ({ onTestFinished }) => {
+it('validates media type, UTF-8 byte limit and strict request bodies before reading a row', async ({
+  onTestFinished,
+}) => {
   const { app, close, request } = await setup();
   onTestFinished(close);
   for (const [method, path] of [
-    ['POST', ''], ['PATCH', '/' + taskId(1)], ['POST', '/' + taskId(1) + '/produce'],
+    ['POST', ''],
+    ['PATCH', '/' + taskId(1)],
+    ['POST', '/' + taskId(1) + '/produce'],
     ['DELETE', '/' + taskId(1) + '?expectedRevision=1'],
   ]) {
     const response = await app.request('/api/tasks' + path, { method });
@@ -103,37 +146,60 @@ it('validates media type, UTF-8 byte limit and strict request bodies before read
   expect(large.status).toBe(413);
   expect(await large.json()).toEqual({ error: 'payload_too_large' });
   const exact = await app.request('/api/tasks', {
-    method: 'POST', headers: { 'content-type': 'application/json' },
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ ...input, pillar: '' }).padEnd(262_144, ' '),
   });
   expect(exact.status).toBe(201);
   const malformed = await app.request('/api/tasks/' + taskId(1) + '/produce', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, body: '{',
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{',
   });
   expect(malformed.status).toBe(400);
-  expect(await malformed.json()).toMatchObject({ error: 'invalid_request', issues: [{ code: 'invalid_json' }] });
-  const command = await request('/' + taskId(999) + '/approve', 'POST', { expectedRevision: 1, confirmViolations: 1 });
+  expect(await malformed.json()).toMatchObject({
+    error: 'invalid_request',
+    issues: [{ code: 'invalid_json' }],
+  });
+  const command = await request('/' + taskId(999) + '/approve', 'POST', {
+    expectedRevision: 1,
+    confirmViolations: 1,
+  });
   expect(command.status).toBe(400);
-  expect(await command.json()).toMatchObject({ error: 'invalid_request', issues: [{ path: ['confirmViolations'] }] });
+  expect(await command.json()).toMatchObject({
+    error: 'invalid_request',
+    issues: [{ path: ['confirmViolations'] }],
+  });
   for (const status of ['approved', 'scheduled', 'published']) {
     expect((await request('', 'POST', { ...input, status })).status).toBe(400);
-    expect((await request('/' + taskId(1), 'PATCH', { expectedRevision: 1, status })).status).toBe(400);
+    expect((await request('/' + taskId(1), 'PATCH', { expectedRevision: 1, status })).status).toBe(
+      400,
+    );
   }
 });
 
-it('reports invalid rows, failed reads and failed generation with the contractual errors', async ({ onTestFinished }) => {
+it('reports invalid rows, failed reads and failed generation with the contractual errors', async ({
+  onTestFinished,
+}) => {
   const { close, create, db, generator, request, step } = await setup();
   onTestFinished(close);
-  const { task: { id } } = await create();
+  const {
+    task: { id },
+  } = await create();
   await step(id, 'assign', 1, { agentId: 'copywriter' });
   generator.generate.mockRejectedValueOnce(new Error('broken'));
   const failed = await request('/' + id + '/produce', 'POST', { expectedRevision: 2 });
   expect(failed.status).toBe(500);
   expect(await failed.json()).toEqual({ error: 'generation_failed' });
-  await db.insert(contentTasksTable).values({ id: taskId(99), data: '{', revision: 1, createdAt: now, updatedAt: now });
+  await db
+    .insert(contentTasksTable)
+    .values({ id: taskId(99), data: '{', revision: 1, createdAt: now, updatedAt: now });
   const invalid = await request('');
   expect(invalid.status).toBe(409);
-  expect(await invalid.json()).toMatchObject({ error: 'invalid_tasks', issues: [{ code: 'invalid_json' }] });
+  expect(await invalid.json()).toMatchObject({
+    error: 'invalid_tasks',
+    issues: [{ code: 'invalid_json' }],
+  });
   await db.delete(contentTasksTable);
   await db.run('DROP TABLE content_tasks');
   const readFailed = await request('');
@@ -146,7 +212,9 @@ it('rejects every out-of-state command with its domain code', async ({ onTestFin
   onTestFinished(close);
   const ids = new Map<string, { id: string; revision: number }>();
   for (const status of TASK_STATUSES) {
-    const { task: { id } } = await create(status === 'idea' ? { brief: '', pillar: '' } : {});
+    const {
+      task: { id },
+    } = await create(status === 'idea' ? { brief: '', pillar: '' } : {});
     let revision = 1;
     if (status !== 'idea' && status !== 'brief') {
       const agentId = status === 'drafting' ? 'designer' : 'copywriter';
@@ -157,9 +225,12 @@ it('rejects every out-of-state command with its domain code', async ({ onTestFin
     if (['approved', 'scheduled', 'published'].includes(status))
       revision = (await step(id, 'approve', revision, { confirmViolations: true })).revision;
     if (status === 'scheduled')
-      revision = (await step(id, 'schedule', revision, { date: '2026-11-28', time: null })).revision;
-    if (status === 'published') revision = (await step(id, 'publish', revision, { url: null })).revision;
-    if (status === 'rejected') revision = (await step(id, 'reject', revision, { reason: '' })).revision;
+      revision = (await step(id, 'schedule', revision, { date: '2026-11-28', time: null }))
+        .revision;
+    if (status === 'published')
+      revision = (await step(id, 'publish', revision, { url: null })).revision;
+    if (status === 'rejected')
+      revision = (await step(id, 'reject', revision, { reason: '' })).revision;
     ids.set(status, { revision, id });
   }
 
@@ -178,12 +249,23 @@ it('rejects every out-of-state command with its domain code', async ({ onTestFin
   for (const [status, { id, revision }] of ids) {
     for (const [endpoint, data, allowed] of commands) {
       if (allowed.some((state) => state === status)) continue;
-      const result = await request('/' + id + '/' + endpoint, 'POST', { ...data, expectedRevision: revision });
+      const result = await request('/' + id + '/' + endpoint, 'POST', {
+        ...data,
+        expectedRevision: revision,
+      });
       const label = status + ' / ' + endpoint;
       expect(result.status, label).toBe(409);
-      const code = status === 'idea' && endpoint === 'assign' ? 'brief_incomplete'
-        : status === 'drafting' && endpoint === 'retry' ? 'not_blocked' : 'invalid_transition';
-      expect(await result.json(), label).toEqual({ error: 'transition_rejected', code, message: expect.any(String) });
+      const code =
+        status === 'idea' && endpoint === 'assign'
+          ? 'brief_incomplete'
+          : status === 'drafting' && endpoint === 'retry'
+            ? 'not_blocked'
+            : 'invalid_transition';
+      expect(await result.json(), label).toEqual({
+        error: 'transition_rejected',
+        code,
+        message: expect.any(String),
+      });
     }
   }
 });
@@ -191,19 +273,28 @@ it('rejects every out-of-state command with its domain code', async ({ onTestFin
 it('returns block and retry response bodies over HTTP', async ({ onTestFinished }) => {
   const { app, close, create, request, step } = await setup();
   onTestFinished(close);
-  const { task: { id } } = await create();
+  const {
+    task: { id },
+  } = await create();
   await step(id, 'assign', 1, { agentId: 'copywriter' });
   await app.request('/api/brand-kit', {
-    method: 'PUT', headers: { 'content-type': 'application/json' },
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ ...readyKit, niche: '' }),
   });
   const blocked = await step(id, 'produce', 2);
   expect(blocked.task.blocked?.reason).toBe('brand_incomplete');
   expect((await step(id, 'retry', 3)).task.blocked?.reason).toBe('brand_incomplete');
   const other = (await create()).task.id;
-  const result = await request('/' + other + '/assign', 'POST', { agentId: 'scriptwriter', expectedRevision: 1 });
+  const result = await request('/' + other + '/assign', 'POST', {
+    agentId: 'scriptwriter',
+    expectedRevision: 1,
+  });
   expect(result.status).toBe(409);
   expect(await result.json()).toEqual({
-    error: 'generation_blocked', reason: 'brand_incomplete', missing: expect.any(Array), message: expect.any(String),
+    error: 'generation_blocked',
+    reason: 'brand_incomplete',
+    missing: expect.any(Array),
+    message: expect.any(String),
   });
 });
