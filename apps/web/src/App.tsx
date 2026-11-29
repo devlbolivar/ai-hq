@@ -38,10 +38,10 @@ export function App({ queryClient }: { readonly queryClient?: QueryClient } = {}
           data-testid="brand-kit-column"
           className="pointer-events-none absolute right-4 bottom-16 flex w-72 max-w-[18rem] flex-col items-end gap-2"
         >
-          <BoardToggle />
           <BrandKitButton />
           <GenerationNotice />
         </div>
+        <BoardToggle />
         <RecenterButton />
         <BrandKitDialog />
         <AgentContextDialog />
