@@ -6,7 +6,7 @@ import type { ContentTask } from '@ai-hq/domain';
 import { createOfficeStore } from '../../../src/state/store';
 import { TaskDetail } from '../../../src/ui/board/TaskDetail';
 import { COMPLETE_KIT, storedState } from '../../fixtures/brandKit';
-import { makeTask } from '../../fixtures/contentTasks';
+import { blockedTask, makeTask } from '../../fixtures/contentTasks';
 import { fakeTaskServer } from '../../msw/contentTasks';
 import { server } from '../../msw/server';
 import { renderWithClient } from '../../renderWithClient';
@@ -136,5 +136,46 @@ describe('TaskDetail (US1-8, FR-005, FR-006, ui-contract "Detalle y revisión")'
     await user.keyboard('{Escape}');
     expect(store.getState().taskDialog).toBeNull();
     expect(fake.requests).toEqual([]);
+  });
+});
+
+describe('TaskDetail — blocked generation (FR-018)', () => {
+  it('shows the reason and what is missing in an alert', async () => {
+    setup([blockedTask({ id: 't' })], 't');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Bloqueada: red no disponible');
+    expect(within(alert).getByText('Instagram')).toBeTruthy();
+  });
+
+  it('"Reintentar" repeats the check and unblocks the task when it passes', async () => {
+    const { user, fake } = setup([blockedTask({ id: 't' })], 't');
+    await user.click(await screen.findByRole('button', { name: 'Reintentar' }));
+    await waitFor(() => expect(fake.tasks()[0]?.blocked).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('"Reintentar" with the check still failing keeps it blocked with the new reason', async () => {
+    const { user, fake } = setup([blockedTask({ id: 't' })], 't');
+    fake.setGate({ allowed: false, reason: 'brand_incomplete', missing: ['Nicho'] });
+    await user.click(await screen.findByRole('button', { name: 'Reintentar' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toContain('Bloqueada: brand kit incompleto'),
+    );
+    expect(within(screen.getByRole('alert')).getByText('Nicho')).toBeTruthy();
+  });
+
+  it('"Completar brand kit" opens the 003 form on the first gap', async () => {
+    const { user, store } = setup([blockedTask({ id: 't' })], 't');
+    await user.click(await screen.findByRole('button', { name: 'Completar brand kit' }));
+    expect(store.getState().brandKitOpen).toBe(true);
+    expect(store.getState().brandKitFocus).toBe('missing');
+  });
+
+  it('an imported drafting task says how to resume it (FR-041)', async () => {
+    const task = blockedTask({ id: 't' });
+    setup([{ ...task, blocked: { reason: 'imported', missing: [], at: task.updatedAt } }], 't');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Importada mientras se redactaba: pulsa Reintentar',
+    );
   });
 });
