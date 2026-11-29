@@ -275,3 +275,22 @@ describe('directTasks against the real simulation (FR-013, FR-016, FR-018)', () 
     expect(agent.forced).toBe(false);
   });
 });
+
+describe('directTasks — interrupted presentations (T079-03)', () => {
+  it('"Pedir cambios" while presenting sends the agent from the whiteboard back to work', () => {
+    const presenting = { d1: { kind: 'presenting', waitedMs: 0, ms: 500 } } as const;
+    expect(directTasks(input([drafting], atBoard, presenting))).toEqual([
+      WORK,
+      { type: 'phase', taskId: 'd1', phase: { kind: 'to_desk' } },
+    ]);
+  });
+
+  it('a task that leaves review while presenting releases the agent', () => {
+    const approved = makeTask('approved', { id: 'd1' });
+    const presenting = { d1: { kind: 'presenting', waitedMs: 0, ms: 500 } } as const;
+    expect(directTasks(input([approved], atBoard, presenting))).toEqual([
+      RELEASE,
+      { type: 'phase', taskId: 'd1', phase: null },
+    ]);
+  });
+});
