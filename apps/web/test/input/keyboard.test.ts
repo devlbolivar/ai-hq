@@ -16,6 +16,8 @@ function setup({ modalOpen = false } = {}) {
     cycle: vi.fn(),
     deselect: vi.fn(),
     togglePause: vi.fn(),
+    toggleBoard: vi.fn(),
+    openNewTask: vi.fn(),
   };
   const setModalOpen = (value: boolean) => {
     open = value;
@@ -469,6 +471,79 @@ describe('keyboard camera input', () => {
       setModalOpen(false);
       input.tick(100);
       expect(actions.panBy).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('content board shortcuts (004, FR-028)', () => {
+    it.each(['b', 'B'])('%s toggles the board', (key) => {
+      const { actions, input } = setup();
+      const event = keyEvent(key);
+      input.handleKeyDown(event);
+      expect(actions.toggleBoard).toHaveBeenCalledTimes(1);
+      expect(event.defaultPrevented).toBe(true);
+    });
+
+    it.each(['n', 'N'])('%s opens "Nueva tarea"', (key) => {
+      const { actions, input } = setup();
+      input.handleKeyDown(keyEvent(key));
+      expect(actions.openNewTask).toHaveBeenCalledTimes(1);
+      expect(actions.toggleBoard).not.toHaveBeenCalled();
+    });
+
+    it('holding B or N does not repeat the action', () => {
+      const { actions, input } = setup();
+      input.handleKeyDown(keyEvent('b', { repeat: true }));
+      input.handleKeyDown(keyEvent('n', { repeat: true }));
+      expect(actions.toggleBoard).not.toHaveBeenCalled();
+      expect(actions.openNewTask).not.toHaveBeenCalled();
+    });
+
+    it('neither acts with a modal open', () => {
+      const { actions, input } = setup({ modalOpen: true });
+      input.handleKeyDown(keyEvent('b'));
+      input.handleKeyDown(keyEvent('n'));
+      expect(actions.toggleBoard).not.toHaveBeenCalled();
+      expect(actions.openNewTask).not.toHaveBeenCalled();
+    });
+
+    it.each(['input', 'textarea', 'select', 'div[contenteditable]'])(
+      'neither acts while typing in %s',
+      (selector) => {
+        const { actions, input } = setup();
+        const [tag, attr] = selector.split('[');
+        const field = document.createElement(tag);
+        if (attr) field.setAttribute('contenteditable', 'true');
+        document.body.append(field);
+        for (const key of ['b', 'n']) {
+          const event = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true });
+          field.dispatchEvent(event);
+          input.handleKeyDown(event);
+          expect(event.defaultPrevented).toBe(false);
+        }
+        field.remove();
+        expect(actions.toggleBoard).not.toHaveBeenCalled();
+        expect(actions.openNewTask).not.toHaveBeenCalled();
+      },
+    );
+
+    it('acts with the focus on a button (only editable fields block it)', () => {
+      const { actions, input } = setup();
+      const button = document.createElement('button');
+      document.body.append(button);
+      const event = new KeyboardEvent('keydown', { key: 'b', cancelable: true, bubbles: true });
+      button.dispatchEvent(event);
+      input.handleKeyDown(event);
+      button.remove();
+      expect(actions.toggleBoard).toHaveBeenCalledTimes(1);
+    });
+
+    it('with Ctrl, Meta or Alt the keys do nothing', () => {
+      const { actions, input } = setup();
+      input.handleKeyDown(keyEvent('b', { ctrlKey: true }));
+      input.handleKeyDown(keyEvent('n', { metaKey: true }));
+      input.handleKeyDown(keyEvent('b', { altKey: true }));
+      expect(actions.toggleBoard).not.toHaveBeenCalled();
+      expect(actions.openNewTask).not.toHaveBeenCalled();
     });
   });
 });

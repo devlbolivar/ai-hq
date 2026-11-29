@@ -17,9 +17,10 @@ import {
 
 const camera = initialCamera({ width: 1280, height: 800 }, marketingLayout);
 
-function makeActions({ modalOpen = false } = {}) {
+function makeActions({ modalOpen = false, dragging = false } = {}) {
   return {
     isModalOpen: vi.fn(() => modalOpen),
+    isDraggingTask: vi.fn(() => dragging),
     panBy: vi.fn(),
     zoomAt: vi.fn(),
     pointerMove: vi.fn(),
@@ -413,5 +414,44 @@ describe('mouse input — modal editor guard (FR-029, US4-6)', () => {
     expect(actions.panBy).not.toHaveBeenCalled();
     expect(actions.clickAt).not.toHaveBeenCalled();
     expect(actions.zoomAt).not.toHaveBeenCalled();
+  });
+});
+
+describe('while a task card is dragged (004, FR-011)', () => {
+  it('ignores press, pan, click and wheel', () => {
+    const actions = makeActions({ dragging: true });
+    const input = createMouseInput(actions);
+    input.handlePointerDown(pointer(100, 100));
+    input.handlePointerMove(pointer(160, 140));
+    input.handlePointerUp(pointer(160, 140));
+    const event = wheel(100, 100, 100);
+    input.handleWheel(event);
+    expect(actions.panBy).not.toHaveBeenCalled();
+    expect(actions.clickAt).not.toHaveBeenCalled();
+    expect(actions.zoomAt).not.toHaveBeenCalled();
+  });
+
+  it('drops a press that started before the drag', () => {
+    let dragging = false;
+    const actions = { ...makeActions(), isDraggingTask: vi.fn(() => dragging) };
+    const input = createMouseInput(actions);
+    input.handlePointerDown(pointer(100, 100));
+    dragging = true;
+    input.handlePointerMove(pointer(160, 140));
+    dragging = false;
+    input.handlePointerUp(pointer(160, 140));
+    expect(actions.panBy).not.toHaveBeenCalled();
+    expect(actions.clickAt).not.toHaveBeenCalled();
+  });
+
+  it('acts again once the drag ends', () => {
+    let dragging = true;
+    const actions = { ...makeActions(), isDraggingTask: vi.fn(() => dragging) };
+    const input = createMouseInput(actions);
+    input.handlePointerDown(pointer(100, 100));
+    dragging = false;
+    input.handlePointerDown(pointer(100, 100));
+    input.handlePointerUp(pointer(100, 100));
+    expect(actions.clickAt).toHaveBeenCalledTimes(1);
   });
 });
