@@ -179,3 +179,19 @@ describe('TaskDetail — blocked generation (FR-018)', () => {
     );
   });
 });
+
+describe('editing after another tab changed the task (T079-08)', () => {
+  it('a stale save shows the current values instead of resending the old ones', async () => {
+    const { user, fake } = setup([makeTask('idea', { id: 't', title: 'Original' })], 't');
+    await user.click(await screen.findByRole('button', { name: 'Editar' }));
+    const form = await screen.findByRole('dialog', { name: 'Editar tarea' });
+    await user.type(within(form).getByRole('textbox', { name: 'Brief' }), 'Mi brief');
+    fake.touch('t', (task) => ({ ...task, title: 'Cambiada en otra pestaña' }));
+    await user.click(within(form).getByRole('button', { name: 'Guardar' }));
+    expect(await within(form).findByText('La tarea cambió en otra pestaña')).toBeTruthy();
+    expect(within(form).getByRole<HTMLInputElement>('textbox', { name: 'Título' }).value).toBe(
+      'Cambiada en otra pestaña',
+    );
+    expect(fake.tasks()[0]?.title).toBe('Cambiada en otra pestaña');
+  });
+});

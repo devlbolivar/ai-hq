@@ -84,3 +84,30 @@ describe('"Mover…" menu (US4-5, FR-032)', () => {
     expect(fake.requests).toEqual([]);
   });
 });
+
+describe('"Mover…" hardening (T079-09, T079-15)', () => {
+  it('a task at the version limit cannot be sent back to drafting from the menu', async () => {
+    const task = makeTask('review', { id: 'r', title: 'Reel' });
+    const full = {
+      ...task,
+      outputs: Array.from({ length: 20 }, (_, i) => ({ ...task.outputs[0]!, version: i + 1 })),
+    };
+    const { user, store } = await setup([full]);
+    await user.click(moveButton('Reel'));
+    await user.click(screen.getByRole('menuitem', { name: 'Redactando (pedir cambios)' }));
+    expect(store.getState().taskNotice?.message).toMatch(/20 versiones/);
+    expect(screen.queryByRole('dialog', { name: 'Pedir cambios' })).toBeNull();
+  });
+
+  it('with the menu closed, B and N still reach the office', async () => {
+    await setup([makeTask('review', { id: 'r', title: 'Reel' })]);
+    const button = moveButton('Reel');
+    button.focus();
+    let reached = 0;
+    const listener = () => (reached += 1);
+    window.addEventListener('keydown', listener);
+    await userEvent.keyboard('b');
+    window.removeEventListener('keydown', listener);
+    expect(reached).toBe(1);
+  });
+});

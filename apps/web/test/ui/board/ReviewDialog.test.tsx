@@ -187,3 +187,30 @@ describe('review (US3, FR-023, ui-contract "Detalle y revisión")', () => {
     expect(store.getState().taskDialog).toBeNull();
   });
 });
+
+describe('review hardening (T079-05, T079-13, T079-14)', () => {
+  it('each violation names its field, the value found and the limit', async () => {
+    setup(withViolations(makeTask('review', { id: 't' }), [violation]));
+    const list = await screen.findByRole('list', { name: 'Incumplimientos' });
+    expect(within(list).getByText('caption: 7 (límite 5)')).toBeTruthy();
+  });
+
+  it('the approval is pinned to the revision on screen when the confirmation opened', async () => {
+    const { user, fake } = setup(withViolations(makeTask('review', { id: 't' }), [violation]));
+    await user.click(await screen.findByRole('button', { name: 'Aprobar' }));
+    fake.touch('t'); // another tab produced a newer revision meanwhile
+    await user.click(screen.getByRole('button', { name: 'Aprobar igualmente' }));
+    expect(fake.requests.at(-1)?.body).toEqual({ confirmViolations: true, expectedRevision: 1 });
+    expect(await screen.findByText('La tarea cambió en otra pestaña')).toBeTruthy();
+    expect(fake.tasks()[0]?.status).toBe('review');
+  });
+
+  it('a failed approval shows its reason inside the confirmation', async () => {
+    const { user, fake } = setup(withViolations(makeTask('review', { id: 't' }), [violation]));
+    await user.click(await screen.findByRole('button', { name: 'Aprobar' }));
+    fake.failNextWrite();
+    await user.click(screen.getByRole('button', { name: 'Aprobar igualmente' }));
+    const confirm = screen.getByRole('alertdialog');
+    expect((await within(confirm).findByRole('alert')).textContent).toBe('No se pudo guardar');
+  });
+});
