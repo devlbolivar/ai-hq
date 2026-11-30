@@ -49,40 +49,25 @@ function isUtcInstant(value: unknown): boolean {
   return parts !== null && isCalendarDate(parts[1]!) && isClockTime(parts[2]!);
 }
 
-const ipv4 = /^(?:\d{1,3}\.){3}\d{1,3}$/u;
-const hostLabel = /^[\p{L}\p{N}](?:[\p{L}\p{M}\p{N}-]*[\p{L}\p{M}\p{N}])?$/u;
-
-function isIpv6(address: string): boolean {
-  const normalized = address.replace(
-    /(^|:)((?:\d{1,3}\.){3}\d{1,3})$/u,
-    (match, prefix: string, tail: string) => {
-      const valid = tail
-        .split('.')
-        .every((part) => (part === '0' || !part.startsWith('0')) && Number(part) <= 255);
-      return valid ? prefix + '0:0' : match;
-    },
-  );
-  const sides = normalized.split('::');
-  if (sides.length > 2) return false;
-  const groups = sides.flatMap((side) => (side ? side.split(':') : []));
-  return (
-    groups.every((group) => /^[a-f\d]{1,4}$/iu.test(group)) &&
-    (sides.length === 2 ? groups.length < 8 : groups.length === 8)
-  );
-}
+// The domain uses an ES-only TypeScript library. Node and browsers provide WHATWG URL.
+declare const URL: new (value: string) => { protocol: string; hostname: string };
 
 export function isPublicationUrl(value: string): boolean {
-  if (value.length > limits.url || /[\s\\\u0000-\u001f\u007f]/u.test(value)) return false;
+  if (value.length > limits.url || /[\s\\\p{Cc}]/u.test(value)) return false;
   const authority = /^https?:\/\/([^/?#]+)/iu.exec(value)?.[1];
   if (!authority) return false;
-  const hostAndPort = authority.slice(authority.lastIndexOf('@') + 1);
-  const match = /^(\[[\da-f:.]+\]|[^:[\]]+)(?::(\d*))?$/iu.exec(hostAndPort);
-  if (!match?.[1] || Number(match[2] ?? 0) > 65_535) return false;
-  const host = match[1];
-  if (host.startsWith('[')) return isIpv6(host.slice(1, -1));
-  const hostname = host.replace(/\.$/u, '');
-  if (ipv4.test(hostname)) return hostname.split('.').every((part) => Number(part) <= 255);
-  return hostname.split('.').every((label) => hostLabel.test(label));
+
+  try {
+    const { protocol, hostname } = new URL(value);
+    if ((protocol !== 'http:' && protocol !== 'https:') || !hostname) return false;
+
+    // URL normalizes shortened and octal IPv4 addresses, so check the original dotted host.
+    const host = authority.slice(authority.lastIndexOf('@') + 1).split(':')[0]!;
+    const dotted = host.replace(/\.$/u, '');
+    return !/^\d+(?:\.\d+)+$/u.test(dotted) || hostname === dotted;
+  } catch {
+    return false;
+  }
 }
 
 export function findMarketingAgent(id: string) {
