@@ -82,16 +82,15 @@ SC-008 (e2e: una tarjeta sobre cada uno de los 6 agentes, con la oficina en paus
 
 ## Desviaciones y decisiones pendientes
 
-- **Pendiente del usuario (T079-01)**: el import restaura tareas aprobadas, programadas o publicadas
-  tal como estaban en el archivo. El plan lo justifica (Constitution Check, principio III: restaurar
-  es una acción explícita del usuario con confirmación por secciones), pero la revisión final lo
-  marca como riesgo. Opciones: aceptarlo así, o importar esas tareas de vuelta en «En revisión».
-- **Pendiente del usuario (T079-06)**: «Exportar JSON» incluye borradores sin aprobar, porque FR-040
-  pide todas las tareas con sus versiones. FR-033/SC-005 hablan de copiar y exportar contenido; se
-  propone aclarar en la spec que el respaldo JSON queda exceptuado.
-- **Propuesta de redacción de SC-004** (sin aplicar, necesita aprobación): «… se recupera idéntico
-  tras recargar, reiniciar el servidor y exportar e importar, salvo el bloqueo de FR-041 en las
-  tareas que estaban en Redactando».
+- **Decidido el 2026-11-30 (T079-01)**: el import restaura tareas aprobadas, programadas o
+  publicadas tal como estaban en el archivo; restaurar una copia propia es una acción explícita del
+  usuario con confirmación por secciones (plan.md, Constitution Check, III). Anotado en FR-040.
+- **Decidido el 2026-11-30 (T079-06)**: «Exportar JSON» es una copia de seguridad privada con todas
+  las versiones y queda exceptuada de FR-033/SC-005, que se refieren a «Copiar» y «Exportar .md/.txt»
+  (solo la versión aprobada). No es exportación pública según la constitución III; no se enmienda.
+- **Decidido el 2026-11-30 (SC-004)**: «… se recupera idéntico tras recargar la página, tras
+  reiniciar el servidor y tras exportar e importar, salvo el bloqueo de FR-041 en las tareas que
+  estaban en Redactando». Aplicado en spec.md.
 - Riesgos bajos registrados, sin arreglar: T079-02 (dos imports que quitan y restauran el mismo id
   pueden reutilizar su revisión), T079-04 (un archivo manipulado con una tarea ya al límite de
   tamaño se importa y luego no se puede aprobar), T079-07 (una respuesta de escritura muy retrasada

@@ -62,6 +62,22 @@ Enmiendas aprobadas por el usuario durante `/speckit-plan`, tras la verificació
   no caben en 10 MB? → A: Cada tarea completa ocupa como máximo 150 KB (al alcanzarlo, "Pedir cambios"
   y "Pasar a…" se deshabilitan) y el límite de import sube a 32 MB.
 
+### Session 2026-11-30 (cierre)
+
+Enmiendas aprobadas por el usuario el 2026-11-30 tras la revisión final de Codex (T079).
+
+- Q: ¿Puede el import restaurar tareas aprobadas, programadas o publicadas tal como vienen en el
+  archivo (T079-01)? → A: Sí. Restaurar una copia propia es una acción explícita del usuario (elige el
+  archivo y confirma qué secciones se sustituyen); la justificación está en plan.md (Constitution
+  Check, principio III). Se anota en FR-040.
+- Q: ¿"Exportar JSON" incumple FR-033/SC-005 porque incluye borradores sin aprobar (T079-06)? → A: No.
+  "Copiar" y "Exportar .md/.txt" son la salida editorial y solo usan la versión aprobada; "Exportar
+  JSON" es una copia de seguridad privada con todas las versiones, queda exceptuada y no es una
+  exportación pública según la constitución (principio III), que no se enmienda. Se aclara en FR-033,
+  FR-040 y SC-005.
+- Q: ¿Cómo se lee SC-004 con el bloqueo de FR-041? → A: "Idéntico" salvo el bloqueo de FR-041 en las
+  tareas que estaban en "Redactando"; SC-004 se redacta con esa excepción.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Crear tareas de contenido y verlas en un tablero (Priority: P1)
@@ -501,7 +517,9 @@ parte de la versión 1 del Trend Scout.
 **Salida del contenido**
 
 - **FR-033**: Copiar y exportar MUST estar disponibles solo en tareas "Aprobada", "Programada" o
-  "Publicada", y siempre sobre la versión aprobada (constitución, principio III).
+  "Publicada", y siempre sobre la versión aprobada (constitución, principio III). "Copiar" y "Exportar
+  .md/.txt" son la salida editorial; "Exportar JSON" (FR-040) es una copia de seguridad privada con
+  todas las versiones y queda exceptuado de esta regla.
 - **FR-034**: "Copiar" MUST poner en el portapapeles el contenido de la versión aprobada como texto listo
   para pegar en la red (texto principal y hashtags; en hilos, los posts separados; en guiones y
   carruseles, la estructura por partes o slides).
@@ -528,7 +546,11 @@ parte de la versión 1 del Trend Scout.
   secciones ni campos desconocidos, valores según la 003 y FR-002) y, si es válido, pedir confirmación
   indicando qué secciones se sustituirán y sustituir de forma atómica **solo** esas secciones (un archivo
   con solo el brand kit no toca las tareas, y viceversa). Si no es válido, MUST mostrar todos los errores
-  juntos y no cambiar nada.
+  juntos y no cambiar nada. "Exportar JSON" es una copia de seguridad privada (no una exportación
+  pública según la constitución, principio III): incluye borradores sin aprobar y queda fuera de la
+  restricción de FR-033. El import restaura las tareas "Aprobada", "Programada" o "Publicada" tal como
+  vienen en el archivo: restaurar una copia propia es una acción explícita del usuario, con
+  confirmación por secciones (plan.md, Constitution Check, III).
 - **FR-040a**: El límite de tamaño del archivo de import MUST subir de 1 MB (FR-028 de la 003) a 32 MB,
   y los límites de las tareas (FR-002 y FR-004, incluido el tamaño máximo por tarea) MUST garantizar
   que el archivo exportado con todo al máximo cabe en ese límite y se reimporta sin pérdidas.
@@ -566,9 +588,11 @@ parte de la versión 1 del Trend Scout.
   (un caso por debajo, en y por encima de cada límite de cada red y formato) y no marcan ningún borrador
   que las cumple.
 - **SC-004**: El 100 % de las tareas (con versiones, feedback y handoffs) se recupera idéntico tras
-  recargar la página, tras reiniciar el servidor y tras exportar e importar.
-- **SC-005**: Ningún contenido se puede copiar o exportar desde una tarea que no esté aprobada (0 casos en
-  las pruebas), y ninguna tarea llega a "Aprobada", "Programada" o "Publicada" sin acción del usuario.
+  recargar la página, tras reiniciar el servidor y tras exportar e importar, salvo el bloqueo de
+  FR-041 en las tareas que estaban en "Redactando".
+- **SC-005**: Ningún contenido se puede copiar o exportar (.md/.txt) desde una tarea que no esté
+  aprobada (0 casos en las pruebas), y ninguna tarea llega a "Aprobada", "Programada" o "Publicada" sin
+  acción del usuario. La copia de seguridad "Exportar JSON" (FR-040) queda exceptuada.
 - **SC-006**: Tras pedir cambios con un feedback, la versión siguiente lo incorpora de forma verificable
   en el 100 % de los casos de prueba.
 - **SC-007**: Con el tablero abierto y 200 tareas, la oficina mantiene 60 cuadros por segundo durante 30

@@ -127,9 +127,8 @@ cabe siempre dentro de la reserva de tamaño de data-model) y, dentro de `transa
 `brandKit`, UPSERT; si trae `contentTasks`, `DELETE FROM content_tasks` + INSERT de cada tarea con
 `revision = (revisión previa de ese id, si existía) + 1`, o 1 si es nueva, para que una pestaña con una
 revisión antigua del mismo id reciba `stale_revision`. Respuesta con el estado de cada sección
-importada. SC-004 ("idéntico tras exportar e importar") se entiende con la excepción explícita de
-FR-041 (las tareas en drafting vuelven bloqueadas); propuesta de redacción pendiente de aprobación del
-usuario.
+importada. SC-004 ("idéntico tras exportar e importar") incluye la excepción explícita de FR-041 (las
+tareas en drafting vuelven bloqueadas), enmendada el 2026-11-30.
 
 Export: `{ format: 'ai-hq-export', version: 2, exportedAt, sections: { brandKit, contentTasks: [{ task
 }] } }` (sin revisiones).
