@@ -58,3 +58,52 @@ export {
   canGenerate,
   generationMissing,
 } from './brand/context';
+// 004 content tasks (contracts/domain-api.md); internal helpers stay private.
+export type * from './content/types';
+export type { FormatResult } from './content/format';
+export {
+  DEFAULT_ASPECT_RATIO,
+  DRAFT_KIND,
+  DRAFT_LIMITS,
+  DRAFT_MAX_BYTES,
+  PRIORITIES,
+  PRIORITY_LABELS,
+  STATUS_LABELS,
+  TASK_LIMITS,
+  TASK_MAX_BYTES,
+  TASK_STATUSES,
+  VERSION_RESERVE_BYTES,
+} from './content/catalog';
+export {
+  countGraphemes,
+  countHashtags,
+  extractHashtags,
+  publishedFields,
+  taskByteSize,
+} from './content/text';
+export { checkDraft, PLATFORM_RULES } from './content/rules';
+export { buildProvisionalDraft, validateDraftOutput } from './content/draft';
+export {
+  createTask,
+  editTask,
+  isCanonicalTask,
+  normalizeTaskInput,
+  validateStoredTask,
+  validateTaskInput,
+} from './content/task';
+export {
+  applyCommand,
+  availableMoves,
+  canProduce,
+  canStartRound,
+  isHandoffRound,
+  REJECTION_MESSAGES,
+} from './content/stateMachine';
+export {
+  exportFileName,
+  formatForClipboard,
+  formatMarkdown,
+  formatPlainText,
+  slugifyTitle,
+} from './content/format';
+export { agentName, busyAgents, canDelete, isOverdue, sortCards } from './content/board';

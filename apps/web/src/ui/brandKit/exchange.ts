@@ -31,12 +31,20 @@ export async function downloadExport(): Promise<string> {
   const body: unknown = await response.json();
   const parsed = parseBody(aiHqExportSchema, { status: response.status, body });
   const name = fileNameOf(response.headers.get('content-disposition'));
-  saveFile(new Blob([JSON.stringify(parsed, null, 2)], { type: 'application/json' }), name);
+  // Compact: the export with everything at its maximum must fit IMPORT_MAX_BYTES (004, FR-040a).
+  saveFile(new Blob([JSON.stringify(parsed)], { type: 'application/json' }), name);
   return name;
 }
 
+/** What an import file replaces: the brand kit and/or all tasks (004, FR-040). */
+export interface ImportSections {
+  readonly brandKit: boolean;
+  /** Number of tasks in the file, or null when it has no task section. */
+  readonly tasks: number | null;
+}
+
 export type ImportCheck =
-  | { readonly ok: true; readonly text: string }
+  | { readonly ok: true; readonly text: string; readonly sections: ImportSections }
   | { readonly ok: false; readonly errors: readonly string[] };
 
 /**
@@ -45,8 +53,19 @@ export type ImportCheck =
  */
 export async function checkImportFile(file: File): Promise<ImportCheck> {
   if (file.size > IMPORT_MAX_BYTES)
-    return { ok: false, errors: ['Archivo demasiado grande (máximo 1 MB)'] };
+    return { ok: false, errors: ['Archivo demasiado grande (máximo 32 MB)'] };
   const text = await file.text();
   const parsed = parseExportFile(text);
-  return parsed.ok ? { ok: true, text } : { ok: false, errors: parsed.issues.map(issueText) };
+  if (!parsed.ok) return { ok: false, errors: parsed.issues.map(issueText) };
+  const { sections } = parsed.export;
+  const tasks = 'contentTasks' in sections ? (sections.contentTasks?.length ?? null) : null;
+  return { ok: true, text, sections: { brandKit: sections.brandKit !== undefined, tasks } };
+}
+
+/** The confirmation question of an import (ui-contract "Import/export"). */
+export function replaceQuestion({ brandKit, tasks }: ImportSections): string {
+  if (tasks === null) return '¿Sustituir el brand kit actual?';
+  return brandKit
+    ? `¿Sustituir el brand kit y todas las tareas (${tasks})?`
+    : `¿Sustituir todas las tareas (${tasks})?`;
 }

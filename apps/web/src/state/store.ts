@@ -85,6 +85,33 @@ export interface Notice {
 
 export type BrandKitFocus = 'default' | 'missing';
 
+/** Content board view (FR-029): one column per status or per network. */
+export type BoardView = 'status' | 'network';
+
+/** Task dialog open over the office (ui-contract "Formulario de tarea", "Detalle y revisión"). */
+/** Sub-dialog the detail opens with, when it comes from a drop or the move menu (FR-031). */
+export type TaskAction =
+  'assign' | 'edit' | 'approve' | 'changes' | 'reject' | 'schedule' | 'publish' | 'unschedule';
+
+export type TaskDialog =
+  | { readonly kind: 'new' }
+  | { readonly kind: 'detail'; readonly taskId: string; readonly action?: TaskAction };
+
+/** Board notice: a rejected action or a failed save, with "Reintentar" when it can be repeated. */
+export interface TaskNotice {
+  readonly message: string;
+  readonly retry?: () => void;
+  /** Changes on every notice so the same message can be shown again. */
+  readonly id: number;
+}
+
+/** Visual phase of a drafting task, owned by the task director (ui-contract "Director de tareas"). */
+export type TaskPhase =
+  | { readonly kind: 'to_desk' }
+  | { readonly kind: 'working'; readonly ms: number }
+  | { readonly kind: 'presenting'; readonly waitedMs: number; readonly ms: number }
+  | { readonly kind: 'done' };
+
 export interface OfficeState {
   readonly layout: OfficeLayout;
   readonly viewport: Viewport;
@@ -118,7 +145,7 @@ export interface OfficeState {
    * Sends an external order (debug buttons, test hook; FR-034). Returns its result, or null when
    * it was queued because the simulation is paused.
    */
-  sendOrder(agentId: string, order: Order): OrderResult | null;
+  sendOrder(agentId: string, order: Order, options?: { quiet?: boolean }): OrderResult | null;
   /** Open editor dialog; while open no office shortcut or gesture acts (FR-029). */
   readonly editor: { readonly agentId: string } | null;
   /**
@@ -141,7 +168,35 @@ export interface OfficeState {
   readonly contextAgentId: string | null;
   openContext(agentId: string): void;
   closeContext(): void;
-  /** True while the agent editor, the brand kit form or the context dialog is open. */
+  /** Content board open at the bottom of the screen (004, FR-028); not modal. */
+  readonly boardOpen: boolean;
+  readonly boardView: BoardView;
+  readonly taskDialog: TaskDialog | null;
+  /** Card being dragged (FR-011): the office mouse ignores its gestures meanwhile. */
+  readonly dragTaskId: string | null;
+  /** Agent under the pointer while a card is dragged over the canvas. */
+  readonly dropTargetAgentId: string | null;
+  /** Agent whose body is under a canvas-host point, or null (drop targets, FR-011). */
+  agentAtScreen(screenPoint: Point): string | null;
+  readonly taskPhases: Readonly<Record<string, TaskPhase>>;
+  readonly taskNotice: TaskNotice | null;
+  showTaskNotice(notice: Omit<TaskNotice, 'id'>): void;
+  dismissTaskNotice(): void;
+  toggleBoard(): void;
+  setBoardView(view: BoardView): void;
+  /** `N` / "Nueva tarea": opens the form, and the board if it was closed. */
+  openNewTask(): void;
+  openTaskDetail(taskId: string, action?: TaskAction): void;
+  closeTaskDialog(): void;
+  startTaskDrag(taskId: string): void;
+  /** Ignores ids that are not in the team. */
+  setDropTarget(agentId: string | null): void;
+  endTaskDrag(): void;
+  setTaskPhases(phases: Readonly<Record<string, TaskPhase>>): void;
+  /**
+   * True while the agent editor, the brand kit form, the context dialog or a task dialog is open
+   * (the board itself is not modal).
+   */
   isModalOpen(): boolean;
   /**
    * Saves the draft when valid (FR-030, FR-032): updates team and world at once, keeps the
@@ -346,14 +401,14 @@ export function createOfficeStore({
       }),
     queuedOrders: [],
     notice: null,
-    sendOrder: (agentId, order) => {
+    sendOrder: (agentId, order, { quiet = false } = {}) => {
       const state = get();
       if (state.paused) {
         set({ queuedOrders: [...state.queuedOrders, { agentId, order }] });
         return null;
       }
       const { sim, result } = applyOrder(state.sim, state.world, agentId, order);
-      set({ sim, notice: noticeFor(result) ?? state.notice });
+      set({ sim, notice: (quiet ? null : noticeFor(result)) ?? state.notice });
       return result;
     },
     editor: null,
@@ -374,9 +429,45 @@ export function createOfficeStore({
       set({ contextAgentId: agentId });
     },
     closeContext: () => set({ contextAgentId: null }),
+    boardOpen: false,
+    boardView: 'status',
+    taskDialog: null,
+    dragTaskId: null,
+    dropTargetAgentId: null,
+    taskPhases: {},
+    taskNotice: null,
+    showTaskNotice: (notice) => {
+      noticeCount += 1;
+      set({ taskNotice: { ...notice, id: noticeCount } });
+    },
+    dismissTaskNotice: () => set({ taskNotice: null }),
+    toggleBoard: () => set((state) => ({ boardOpen: !state.boardOpen })),
+    setBoardView: (boardView) => set({ boardView }),
+    openNewTask: () => set({ boardOpen: true, taskDialog: { kind: 'new' } }),
+    openTaskDetail: (taskId, action) =>
+      set({ taskDialog: { kind: 'detail', taskId, ...(action ? { action } : {}) } }),
+    closeTaskDialog: () => set({ taskDialog: null }),
+    startTaskDrag: (taskId) => set({ dragTaskId: taskId, dropTargetAgentId: null }),
+    setDropTarget: (agentId) =>
+      set((state) =>
+        agentId === null || state.team.some((a) => a.id === agentId)
+          ? { dropTargetAgentId: agentId }
+          : { dropTargetAgentId: null },
+      ),
+    agentAtScreen: (screenPoint) => {
+      const { camera, layout, sim } = get();
+      const hit = sceneHitTest(
+        screenToWorld(camera, screenPoint),
+        layout,
+        characterPlacements(sim),
+      );
+      return hit?.type === 'agent' ? hit.id : null;
+    },
+    endTaskDrag: () => set({ dragTaskId: null, dropTargetAgentId: null }),
+    setTaskPhases: (taskPhases) => set({ taskPhases }),
     isModalOpen: () => {
-      const { editor, brandKitOpen, contextAgentId } = get();
-      return editor !== null || brandKitOpen || contextAgentId !== null;
+      const { editor, brandKitOpen, contextAgentId, taskDialog } = get();
+      return editor !== null || brandKitOpen || contextAgentId !== null || taskDialog !== null;
     },
     saveAgent: (agentId, draft) => {
       const { team, world } = get();

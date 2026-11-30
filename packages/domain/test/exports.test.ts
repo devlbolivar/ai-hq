@@ -151,3 +151,67 @@ describe('@ai-hq/domain brand kit exports (003 contracts/domain-api.md)', () => 
     expect(typeof (domain as Record<string, unknown>)[name]).toBe('object');
   });
 });
+
+const CONTENT_FUNCTIONS = [
+  'countGraphemes',
+  'extractHashtags',
+  'countHashtags',
+  'publishedFields',
+  'taskByteSize',
+  'checkDraft',
+  'validateDraftOutput',
+  'buildProvisionalDraft',
+  'validateTaskInput',
+  'normalizeTaskInput',
+  'createTask',
+  'editTask',
+  'validateStoredTask',
+  'isCanonicalTask',
+  'applyCommand',
+  'availableMoves',
+  'canProduce',
+  'canStartRound',
+  'isHandoffRound',
+  'formatForClipboard',
+  'formatMarkdown',
+  'formatPlainText',
+  'exportFileName',
+  'slugifyTitle',
+  'sortCards',
+  'isOverdue',
+  'busyAgents',
+  'canDelete',
+  'agentName',
+] as const;
+
+const CONTENT_CONSTANTS = [
+  'TASK_STATUSES',
+  'STATUS_LABELS',
+  'PRIORITIES',
+  'PRIORITY_LABELS',
+  'TASK_LIMITS',
+  'DRAFT_LIMITS',
+  'DRAFT_KIND',
+  'DEFAULT_ASPECT_RATIO',
+  'PLATFORM_RULES',
+  'REJECTION_MESSAGES',
+] as const;
+
+describe('@ai-hq/domain content exports (004 contracts/domain-api.md)', () => {
+  it.each(CONTENT_FUNCTIONS)('exports %s', (name) => {
+    expect(typeof (domain as Record<string, unknown>)[name]).toBe('function');
+  });
+
+  it.each(CONTENT_CONSTANTS)('exports %s', (name) => {
+    expect(domain).toHaveProperty(name);
+    expect(typeof (domain as Record<string, unknown>)[name]).toBe('object');
+  });
+
+  it.each([
+    ['TASK_MAX_BYTES', 153_600],
+    ['DRAFT_MAX_BYTES', 49_152],
+    ['VERSION_RESERVE_BYTES', 81_920],
+  ])('exports %s', (name, value) => {
+    expect(domain).toHaveProperty(name, value);
+  });
+});

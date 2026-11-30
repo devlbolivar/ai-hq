@@ -15,7 +15,8 @@ import {
   type Point,
   type SceneHoverTarget,
 } from '@ai-hq/domain';
-import type { DebugState, OfficeStore, Selection } from './state/store';
+import type { ContentTask } from '@ai-hq/domain';
+import type { DebugState, OfficeStore, Selection, TaskPhase } from './state/store';
 
 /** One agent as e2e tests see it (contracts/ui-contract.md, feature 002). */
 export interface AgentSnapshot {
@@ -40,9 +41,25 @@ export interface AgentSnapshot {
 export type BrandKitStatus =
   'loading' | 'missing' | 'incomplete' | 'complete' | 'invalid' | 'read_error';
 
+/** One cached content task as e2e tests see it (004, ui-contract "Hook de pruebas"). */
+export interface TaskSnapshot {
+  readonly id: string;
+  readonly title: string;
+  readonly status: ContentTask['status'];
+  readonly assigneeId: string | null;
+  readonly blocked: boolean;
+  readonly versions: number;
+  readonly revision: number;
+}
+
 /** Readers the app gives the hook from outside the office store. */
 export interface TestHookSources {
   readonly brandKitState?: () => BrandKitStatus;
+  /** Cached content tasks with their revision (TanStack Query). */
+  readonly contentTasks?: () => readonly {
+    readonly task: ContentTask;
+    readonly revision: number;
+  }[];
 }
 
 /** Scene snapshot and controls for e2e tests (contracts/ui-contract.md). */
@@ -72,6 +89,12 @@ export interface AIHQTestHook {
   brandKitState(): BrandKitStatus;
   /** Screen position of the center of an agent's body. */
   agentToScreen(id: string): Point;
+  /** Cached content tasks (004). */
+  contentTasks(): TaskSnapshot[];
+  /** Visual phase of a task from the task director, or null. */
+  taskPhase(taskId: string): TaskPhase['kind'] | null;
+  /** Where to drop a dragged card on an agent: the center of its body on screen. */
+  screenPointOfAgent(agentId: string): Point;
   readonly test: {
     order(agentId: string, order: Order): OrderResult | null;
     patrol(on: boolean): void;
@@ -252,6 +275,20 @@ export function installTestHook(
       if (!agent) throw new Error(`unknown agent "${id}"`);
       const feet = positionToWorld(agentPosition(agent), layout.tile);
       return worldToScreen(camera, { x: feet.x, y: feet.y - CHARACTER_BODY.height / 2 });
+    },
+    contentTasks: (): TaskSnapshot[] =>
+      (sources.contentTasks?.() ?? []).map(({ task, revision }) => ({
+        id: task.id,
+        title: task.title,
+        status: task.status,
+        assigneeId: task.assigneeId,
+        blocked: task.blocked !== null,
+        versions: task.outputs.length,
+        revision,
+      })),
+    taskPhase: (taskId: string) => store.getState().taskPhases[taskId]?.kind ?? null,
+    screenPointOfAgent(id: string): Point {
+      return hook.agentToScreen(id);
     },
     test: Object.freeze({
       order: (agentId: string, order: Order) => store.getState().sendOrder(agentId, order),

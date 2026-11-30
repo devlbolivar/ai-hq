@@ -1,14 +1,26 @@
-import { BRAND_LIMITS, EMPTY_BRAND_KIT, LANGUAGES, NETWORKS, NETWORK_FORMATS } from '@ai-hq/domain';
+import {
+  TASK_MAX_BYTES,
+  taskByteSize,
+  BRAND_LIMITS,
+  EMPTY_BRAND_KIT,
+  LANGUAGES,
+  NETWORKS,
+  NETWORK_FORMATS,
+} from '@ai-hq/domain';
 import type { BrandKit } from '@ai-hq/domain';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   aiHqExportSchema,
+  IMPORT_MAX_BYTES,
   errorResponseSchema,
   importResponseSchema,
   invalidResponseSchema,
 } from '@ai-hq/shared';
 import { createApp } from '../src/app';
 import { createBrandKitRepository } from '../src/brandKit/repository';
+import { createProvisionalDraftGenerator } from '../src/content/generator';
+import { createContentTaskRepository } from '../src/content/repository';
+import { nextId, readyKit, signal, taskFixture } from './contentFixtures';
 import { openDatabase } from '../src/db/client';
 import { brandKitTable } from '../src/db/schema';
 
@@ -61,14 +73,31 @@ const envelope = (brandKit: BrandKit) => ({
 let db: ReturnType<typeof openDatabase>['db'];
 let repository: ReturnType<typeof createBrandKitRepository>;
 let app: ReturnType<typeof createApp>;
+let contentTasks: ReturnType<typeof createContentTaskRepository>;
+let transaction: ReturnType<typeof openDatabase>['transaction'];
 
 beforeEach(({ onTestFinished }) => {
   const database = openDatabase(':memory:');
   onTestFinished(database.close);
   db = database.db;
   repository = createBrandKitRepository(db);
-  app = createApp({ repository, clock });
+  transaction = database.transaction;
+  contentTasks = createContentTaskRepository(db);
+  app = createApp(options());
 });
+
+function options() {
+  return {
+    repository,
+    clock,
+    contentTasks,
+    transaction,
+    generator: createProvisionalDraftGenerator(),
+    newId: nextId(),
+  };
+}
+const v2 = (sections: unknown) => ({ ...envelope(EMPTY_BRAND_KIT), version: 2, sections });
+const exportedKit = (brandKit: BrandKit) => v2({ brandKit, contentTasks: [] });
 
 const getExport = () => app.request('/api/export');
 const importFile = (body: string) =>
@@ -85,7 +114,7 @@ describe('brand kit exchange', () => {
     expect(response.headers.get('content-disposition')).toBe(
       'attachment; filename="ai-hq-export-2026-11-28.json"',
     );
-    expect(aiHqExportSchema.parse(await response.json())).toEqual(envelope(EMPTY_BRAND_KIT));
+    expect(aiHqExportSchema.parse(await response.json())).toEqual(exportedKit(EMPTY_BRAND_KIT));
     expect(await repository.read()).toEqual({ state: 'missing' });
   });
 
@@ -119,20 +148,21 @@ describe('brand kit exchange', () => {
       'attachment; filename="ai-hq-export-2026-11-28.json"',
     );
     const text = await response.text();
-    expect(aiHqExportSchema.parse(JSON.parse(text))).toEqual(envelope(kit));
+    expect(aiHqExportSchema.parse(JSON.parse(text))).toEqual(exportedKit(kit));
 
     const incomplete = await importFile(JSON.stringify(envelope(EMPTY_BRAND_KIT)));
     expect(incomplete.status).toBe(200);
-    expect(importResponseSchema.parse(await incomplete.json()).state.completeness.complete).toBe(
-      false,
-    );
+    expect(
+      importResponseSchema.parse(await incomplete.json()).brandKit?.completeness.complete,
+    ).toBe(false);
     const restored = await importFile(text);
     expect(restored.status).toBe(200);
     expect(importResponseSchema.parse(await restored.json())).toEqual({
-      imported: ['brandKit'],
-      state: await repository.read(),
+      imported: ['brandKit', 'contentTasks'],
+      brandKit: await repository.read(),
+      contentTasks: [],
     });
-    expect(aiHqExportSchema.parse(await (await getExport()).json())).toEqual(envelope(kit));
+    expect(aiHqExportSchema.parse(await (await getExport()).json())).toEqual(exportedKit(kit));
   });
 
   it('reports invalid file diagnostics without modifying the stored kit', async () => {
@@ -142,7 +172,7 @@ describe('brand kit exchange', () => {
     const cases = [
       { text: 'not JSON', codes: ['invalid_json'] },
       { value: { ...valid, format: 'other' }, codes: ['invalid_format'] },
-      { value: { ...valid, version: 2 }, codes: ['unknown_version'] },
+      { value: { ...valid, version: 3 }, codes: ['unknown_version'] },
       { value: { ...valid, extra: true }, codes: ['unknown_key'] },
       { value: { ...valid, sections: { agents: [] } }, codes: ['unknown_key', 'missing_section'] },
       { value: { ...valid, sections: kits }, codes: ['too_long', 'unknown_language'] },
@@ -163,7 +193,7 @@ describe('brand kit exchange', () => {
   });
 
   it('enforces the import size before validation and reports a failed write', async () => {
-    const tooLarge = await importFile('é'.repeat(524_289));
+    const tooLarge = await importFile('é'.repeat(IMPORT_MAX_BYTES / 2 + 1));
     expect(tooLarge.status).toBe(413);
     expect(errorResponseSchema.parse(await tooLarge.json())).toEqual({
       error: 'payload_too_large',
@@ -175,11 +205,173 @@ describe('brand kit exchange', () => {
     const response = await failed.request('/api/import', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: text.padEnd(1_048_576, ' '),
+      body: text.padEnd(IMPORT_MAX_BYTES, ' '),
     });
     expect(response.status).toBe(500);
     expect(errorResponseSchema.parse(await response.json())).toEqual({ error: 'write_failed' });
     expect(save).toHaveBeenCalledOnce();
     expect(await repository.read()).toEqual(original);
   });
+});
+
+function putKit(application = app) {
+  return application.request('/api/brand-kit', {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ ...readyKit, niche: 'Actualización durante el import' }),
+  });
+}
+
+async function sendImport(application: typeof app, sections: unknown) {
+  return application.request('/api/import', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(v2(sections)),
+  });
+}
+
+it('exports both sections, preserves v1 tasks, and imports drafting tasks as blocked', async () => {
+  const task = taskFixture();
+  await repository.save(readyKit, exportedAt);
+  await contentTasks.insert(task);
+  const assigned = await app.request('/api/tasks/' + task.id + '/assign', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ agentId: 'copywriter', expectedRevision: 1 }),
+  });
+  expect(assigned.status).toBe(200);
+  const current = await contentTasks.get(task.id);
+  if (current.state !== 'stored') throw new Error('Expected a stored task');
+  const file = aiHqExportSchema.parse(await (await getExport()).json());
+  expect(file).toEqual(v2({ brandKit: readyKit, contentTasks: [{ task: current.task }] }));
+
+  const legacy = await importFile(JSON.stringify(envelope(EMPTY_BRAND_KIT)));
+  expect(legacy.status).toBe(200);
+  expect(importResponseSchema.parse(await legacy.json())).toMatchObject({
+    imported: ['brandKit'],
+    brandKit: { brandKit: EMPTY_BRAND_KIT },
+  });
+  expect(await contentTasks.get(task.id)).toEqual(current);
+
+  const other = taskFixture(2);
+  const result = await sendImport(app, { contentTasks: [{ task: current.task }, { task: other }] });
+  expect(result.status).toBe(200);
+  const imported = importResponseSchema.parse(await result.json());
+  const blocked = {
+    ...current.task,
+    blocked: { reason: 'imported' as const, missing: [], at: exportedAt },
+  };
+  expect(imported).toEqual({
+    imported: ['contentTasks'],
+    contentTasks: [
+      { task: blocked, revision: 3 },
+      { task: other, revision: 1 },
+    ],
+  });
+  expect(taskByteSize(blocked)).toBeLessThanOrEqual(TASK_MAX_BYTES);
+  expect(await repository.read()).toMatchObject({ brandKit: EMPTY_BRAND_KIT });
+  expect(aiHqExportSchema.parse(await (await getExport()).json())).toEqual(
+    v2({ brandKit: EMPTY_BRAND_KIT, contentTasks: [{ task: blocked }, { task: other }] }),
+  );
+
+  const stale = await app.request('/api/tasks/' + task.id + '/retry', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ expectedRevision: 2 }),
+  });
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toMatchObject({ error: 'stale_revision', current: { revision: 3 } });
+});
+
+it('imports both sections atomically and returns them in file order', async () => {
+  const task = taskFixture();
+  const result = await sendImport(app, { contentTasks: [{ task }], brandKit: readyKit });
+  expect(result.status).toBe(200);
+  expect(importResponseSchema.parse(await result.json())).toEqual({
+    imported: ['contentTasks', 'brandKit'],
+    brandKit: await repository.read(),
+    contentTasks: [{ task, revision: 1 }],
+  });
+});
+
+it('rejects task imports when a transaction is unavailable before saving either section', async () => {
+  const original = await repository.save(EMPTY_BRAND_KIT, exportedAt);
+  const task = taskFixture();
+  await contentTasks.insert(task);
+  const withoutTransaction = createApp({ ...options(), transaction: undefined });
+
+  const result = await sendImport(withoutTransaction, { brandKit: readyKit, contentTasks: [] });
+  expect(result.status).toBe(500);
+  expect(await result.json()).toEqual({ error: 'write_failed' });
+  expect(await repository.read()).toEqual(original);
+  expect(await contentTasks.list()).toEqual({ state: 'stored', tasks: [{ task, revision: 1 }] });
+});
+
+it('reports invalid stored tasks when exporting', async () => {
+  await db.run("INSERT INTO content_tasks VALUES ('bad', '{', 1, 'a', 'b')");
+  const result = await getExport();
+  expect(result.status).toBe(409);
+  expect(await result.json()).toMatchObject({
+    error: 'invalid_tasks',
+    issues: [{ code: 'invalid_json' }],
+  });
+});
+
+it('rolls back both sections after an asynchronous failure and queues a concurrent brand-kit write', async () => {
+  const original = await repository.save(EMPTY_BRAND_KIT, exportedAt);
+  const task = taskFixture();
+  await contentTasks.insert(task);
+
+  const writeStarted = signal();
+  const writer = signal();
+  const save = vi.fn(repository.save);
+  const failing = createApp({
+    ...options(),
+    repository: { ...repository, save },
+    contentTasks: {
+      ...contentTasks,
+      replaceAll: async (tasks) => {
+        await contentTasks.replaceAll(tasks);
+        writeStarted.resolve();
+        await writer.promise;
+        throw new Error('Async failure after replacing tasks');
+      },
+    },
+  });
+  const importing = sendImport(failing, {
+    brandKit: readyKit,
+    contentTasks: [{ task: taskFixture(9) }],
+  });
+  const started = await Promise.race([
+    writeStarted.promise.then(() => 'started'),
+    importing.then(() => 'ended'),
+  ]);
+  expect(started).toBe('started');
+  const updating = putKit(failing);
+  await new Promise<void>((resolve) => setImmediate(resolve));
+  expect(save).toHaveBeenCalledOnce();
+  writer.resolve();
+  const failed = await importing;
+  expect(failed.status).toBe(500);
+  expect(await failed.json()).toEqual({ error: 'write_failed' });
+  expect((await updating).status).toBe(200);
+  expect(save).toHaveBeenCalledTimes(2);
+  expect(await contentTasks.list()).toEqual({ state: 'stored', tasks: [{ task, revision: 1 }] });
+  expect(await repository.read()).toMatchObject({
+    brandKit: { niche: 'Actualización durante el import' },
+  });
+
+  const before = await repository.save(EMPTY_BRAND_KIT, exportedAt);
+  expect(before).toEqual(original);
+  const secondFailure = createApp({
+    ...options(),
+    contentTasks: {
+      ...contentTasks,
+      replaceAll: vi.fn().mockRejectedValue(new Error('replace failed')),
+    },
+  });
+  expect((await sendImport(secondFailure, { brandKit: readyKit, contentTasks: [] })).status).toBe(
+    500,
+  );
+  expect(await repository.read()).toEqual(before);
 });
