@@ -2,8 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 
 export function migrate(sqlite: DatabaseSync): void {
   const version = sqlite.prepare('PRAGMA user_version').get()?.user_version;
-  if (version === 2) return;
-  if (version !== 0 && version !== 1)
+  if (version === 3) return;
+  if (version !== 0 && version !== 1 && version !== 2)
     throw new Error('Versión de la base de datos incompatible: ' + String(version));
 
   if (version === 0) {
@@ -18,17 +18,33 @@ export function migrate(sqlite: DatabaseSync): void {
       COMMIT;
     `);
   }
+  if (version !== 2) {
+    sqlite.exec(`
+      BEGIN;
+      CREATE TABLE content_tasks (
+        id TEXT PRIMARY KEY,
+        data TEXT NOT NULL,
+        revision INTEGER NOT NULL,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX content_tasks_created_at ON content_tasks (created_at);
+      PRAGMA user_version = 2;
+      COMMIT;
+    `);
+  }
   sqlite.exec(`
-    BEGIN;
-    CREATE TABLE content_tasks (
-      id TEXT PRIMARY KEY,
-      data TEXT NOT NULL,
-      revision INTEGER NOT NULL,
-      created_at TEXT NOT NULL,
-      updated_at TEXT NOT NULL
+    BEGIN IMMEDIATE;
+    CREATE TABLE content_task_revision_floor (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      revision INTEGER NOT NULL
     );
-    CREATE INDEX content_tasks_created_at ON content_tasks (created_at);
-    PRAGMA user_version = 2;
+    INSERT INTO content_task_revision_floor VALUES (1, 0);
+    CREATE TRIGGER remember_removed_task_revision AFTER DELETE ON content_tasks
+    BEGIN
+      UPDATE content_task_revision_floor SET revision = OLD.revision WHERE revision < OLD.revision;
+    END;
+    PRAGMA user_version = 3;
     COMMIT;
   `);
 }
