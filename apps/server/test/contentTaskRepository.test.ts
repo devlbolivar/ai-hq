@@ -54,7 +54,7 @@ it('replaces rows, bumps retained ids and persists across reopening', async ({
     await repo.insert(taskFixture(2));
     expect(await first.transaction(() => repo.replaceAll([replacement, newTask]))).toEqual([
       { task: replacement, revision: 3 },
-      { task: newTask, revision: 1 },
+      { task: newTask, revision: 3 },
     ]);
   } finally {
     first.close();
@@ -65,6 +65,52 @@ it('replaces rows, bumps retained ids and persists across reopening', async ({
   expect(await repo.get(taskId(2))).toEqual({ state: 'missing' });
   expect(await repo.get(original.id)).toEqual({ state: 'stored', task: replacement, revision: 3 });
   expect(await second.transaction(() => repo.replaceAll([]))).toEqual([]);
+  expect(await repo.count()).toBe(0);
+});
+
+it('preserves the highest removed revision across an empty import and a database reopen', async ({
+  onTestFinished,
+}) => {
+  const directory = mkdtempSync(join(tmpdir(), 'ai-hq-task-revisions-'));
+  onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, 'tasks.sqlite');
+  const task = taskFixture();
+  const first = openDatabase(path);
+
+  try {
+    const repo = createContentTaskRepository(first.db);
+    await repo.insert(task);
+    const updated = await repo.update(task, 1);
+    expect(updated).toMatchObject({ revision: 2 });
+    expect(await first.transaction(() => repo.replaceAll([]))).toEqual([]);
+  } finally {
+    first.close();
+  }
+
+  const second = openDatabase(path);
+  onTestFinished(second.close);
+  const repo = createContentTaskRepository(second.db);
+  const [restored] = await second.transaction(() => repo.replaceAll([task]));
+  expect(restored?.revision).toBeGreaterThan(2);
+  expect(await repo.remove(task.id, restored!.revision)).toBe('removed');
+  expect((await repo.insert(task)).revision).toBeGreaterThan(restored!.revision);
+});
+
+it('fails writes atomically when no newer safe revision can be allocated', async ({
+  onTestFinished,
+}) => {
+  const { db, close, transaction } = openDatabase(':memory:');
+  onTestFinished(close);
+  const repo = createContentTaskRepository(db);
+  const task = taskFixture();
+  const revision = Number.MAX_SAFE_INTEGER;
+  await repo.insert(task);
+  await db.update(contentTasksTable).set({ revision });
+  await expect(repo.update(task, revision)).rejects.toThrow();
+  await expect(transaction(() => repo.replaceAll([task]))).rejects.toThrow();
+  expect(await repo.get(task.id)).toEqual({ state: 'stored', task, revision });
+  expect(await repo.remove(task.id, revision)).toBe('removed');
+  await expect(repo.insert(task)).rejects.toThrow();
   expect(await repo.count()).toBe(0);
 });
 

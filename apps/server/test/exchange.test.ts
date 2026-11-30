@@ -265,7 +265,7 @@ it('exports both sections, preserves v1 tasks, and imports drafting tasks as blo
     imported: ['contentTasks'],
     contentTasks: [
       { task: blocked, revision: 3 },
-      { task: other, revision: 1 },
+      { task: other, revision: 3 },
     ],
   });
   expect(taskByteSize(blocked)).toBeLessThanOrEqual(TASK_MAX_BYTES);
@@ -281,6 +281,26 @@ it('exports both sections, preserves v1 tasks, and imports drafting tasks as blo
   });
   expect(stale.status).toBe(409);
   expect(await stale.json()).toMatchObject({ error: 'stale_revision', current: { revision: 3 } });
+});
+
+it('rejects a stale tab write after two imports remove and restore its task', async () => {
+  const task = taskFixture();
+  const original = await contentTasks.insert(task);
+  expect((await sendImport(app, { contentTasks: [] })).status).toBe(200);
+  expect(await contentTasks.get(task.id)).toEqual({ state: 'missing' });
+
+  const restored = await sendImport(app, { contentTasks: [{ task }] });
+  expect(restored.status).toBe(200);
+  const current = importResponseSchema.parse(await restored.json()).contentTasks?.[0];
+  expect(current?.revision).toBeGreaterThan(original.revision);
+
+  const stale = await app.request('/api/tasks/' + task.id, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: 'Stale edit', expectedRevision: original.revision }),
+  });
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toEqual({ error: 'stale_revision', current });
 });
 
 it('imports both sections atomically and returns them in file order', async () => {
