@@ -5,10 +5,10 @@ import {
   normalizeTaskInput,
   validateDraftOutput,
   validateStoredTask,
+  isPublicationUrl,
   validateTaskInput,
 } from '@ai-hq/domain';
 import type { ContentFormat, DraftIssue, TaskIssue } from '@ai-hq/domain';
-import { isPublicationUrl } from '@ai-hq/domain/content/task';
 import { z } from 'zod';
 import { issueSchema, networkIdSchema, shapeIssues } from './brandKit';
 

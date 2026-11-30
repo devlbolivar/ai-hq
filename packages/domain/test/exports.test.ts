@@ -166,6 +166,7 @@ const CONTENT_FUNCTIONS = [
   'createTask',
   'editTask',
   'validateStoredTask',
+  'isPublicationUrl',
   'isCanonicalTask',
   'applyCommand',
   'availableMoves',

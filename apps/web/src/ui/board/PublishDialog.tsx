@@ -1,17 +1,7 @@
 import { useId, useState } from 'react';
-import { TASK_LIMITS } from '@ai-hq/domain';
+import { TASK_LIMITS, isPublicationUrl } from '@ai-hq/domain';
 import { BUTTON, INPUT, PRIMARY_BUTTON } from '../brandKit/styles';
 import { TaskDialog } from './TaskDialog';
-
-/** An absolute http(s) URL (FR-002); the server checks it again. */
-function isWebUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
 
 /** "Marcar publicada" with an optional link (FR-037, US5-6–US5-8). */
 export function PublishDialog({
@@ -30,7 +20,7 @@ export function PublishDialog({
   const [invalid, setInvalid] = useState(false);
   const submit = () => {
     const value = url.trim();
-    if (value !== '' && !isWebUrl(value)) return setInvalid(true);
+    if (value !== '' && !isPublicationUrl(value)) return setInvalid(true);
     onSubmit(value === '' ? null : value);
   };
   return (
