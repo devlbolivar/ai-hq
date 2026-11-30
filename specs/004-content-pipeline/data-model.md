@@ -262,6 +262,16 @@ siempre caben; solo bucles extremos de programar/desprogramar (miles) podrían a
 entonces esos comandos se rechazan con `task_too_large` sin dejar la tarea por encima del máximo. Una
 tarea importada en `drafting` recibe el bloqueo de FR-041 dentro de esa misma reserva.
 
+Márgenes al importar (endurecimiento T079-04, 2026-11-30): el validador de import exige, además de
+`TASK_MAX_BYTES`, el margen que necesitan las acciones que quedan, para que todo lo importado se pueda
+terminar. Las filas ya guardadas se siguen leyendo con el máximo original.
+
+| Estado importado | Condición |
+|---|---|
+| `review` | `taskByteSize(tarea) + 6 191 ≤ TASK_MAX_BYTES` (rechazo con motivo de 1000 unidades UTF-16 a ≤ 6 bytes cada una = 6000, + 119 de feedback, + 68 de historial y estado, + 4 de normalizar `updatedAt`; aprobar cabe en ese margen) |
+| `drafting` | `taskByteSize(tarea con blocked: null) + VERSION_RESERVE_BYTES ≤ TASK_MAX_BYTES` (el import sustituye el bloqueo previo por el de FR-041) |
+| Resto | `taskByteSize(tarea) ≤ TASK_MAX_BYTES` |
+
 ## Persistencia
 
 ```sql
@@ -275,5 +285,24 @@ CREATE TABLE content_tasks (
 );
 CREATE INDEX content_tasks_created_at ON content_tasks (created_at);
 ```
+
+```sql
+-- user_version 3 (endurecimiento T079-02, 2026-11-30)
+CREATE TABLE content_task_revision_floor (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  revision INTEGER NOT NULL      -- máximo histórico de las revisiones borradas
+);
+CREATE TRIGGER remember_removed_task_revision AFTER DELETE ON content_tasks
+BEGIN
+  UPDATE content_task_revision_floor SET revision = OLD.revision WHERE revision < OLD.revision;
+END;
+```
+
+Las revisiones son monótonas y nunca se reutilizan para un id: una tarea creada o importada recibe
+`suelo + 1` (el disparador ya ha volcado en el suelo las filas que el import borra, en la misma
+transacción) y cada escritura suma 1. Un valor derivado del reloj o del máximo de la tabla no basta:
+con el tablero vacío se pierde el máximo y el reloj puede repetirse o retroceder. Las revisiones
+borradas antes de la migración no se recuperan. Si la siguiente revisión superase
+`Number.MAX_SAFE_INTEGER`, la escritura falla de forma atómica.
 
 En el cable, cada tarea viaja como `{ task: ContentTask, revision: number }`.
