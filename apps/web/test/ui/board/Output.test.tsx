@@ -170,6 +170,17 @@ describe('schedule and publish (US5-4–US5-8, FR-036, FR-037)', () => {
     expect(await screen.findByRole('link', { name: 'https://example.com/p/1' })).toBeTruthy();
   });
 
+  it('refuses a link the domain rejects even if the browser parses it (T079-12)', async () => {
+    const { user, fake } = setup(makeTask('scheduled', { id: 't' }));
+    await user.click(await screen.findByRole('button', { name: 'Marcar publicada' }));
+    const dialog = screen.getByRole('dialog', { name: 'Marcar publicada' });
+    const link = within(dialog).getByRole('textbox', { name: 'Link de la publicación (opcional)' });
+    await user.type(link, 'https://127.1/p');
+    await user.click(within(dialog).getByRole('button', { name: 'Marcar publicada' }));
+    expect(within(dialog).getByText('El link debe empezar por http:// o https://')).toBeTruthy();
+    expect(fake.requests.filter((r) => r.path.endsWith('/publish'))).toEqual([]);
+  });
+
   it('publishes straight from "Aprobada" with no link (US5-8)', async () => {
     const { user, fake } = setup(makeTask('approved', { id: 't' }));
     await user.click(await screen.findByRole('button', { name: 'Marcar publicada' }));
