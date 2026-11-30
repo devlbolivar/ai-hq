@@ -264,7 +264,7 @@ export function applyCommand(
     case 'unschedule':
       return finish(updateTask(task, { status: 'approved', schedule: null }, now));
     case 'publish': {
-      const url = command.url?.trim() ?? null;
+      const { url } = command;
       if (url !== null && !isPublicationUrl(url)) return fail('invalid_url');
       return finish(
         updateTask(task, { status: 'published', schedule: null, published: { at: now, url } }, now),

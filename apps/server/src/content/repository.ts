@@ -1,7 +1,8 @@
 import type { ContentTask } from '@ai-hq/domain';
 import { parseStoredTask } from '@ai-hq/shared';
 import type { Issue } from '@ai-hq/shared';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
+import type { SQLWrapper } from 'drizzle-orm';
 import type { SqliteRemoteDatabase } from 'drizzle-orm/sqlite-proxy';
 import { contentTasksTable } from '../db/schema';
 
@@ -25,6 +26,11 @@ export interface ContentTaskRepository {
   replaceAll(tasks: readonly ContentTask[]): Promise<TaskRecord[]>;
   count(): Promise<number>;
 }
+
+// An exhausted counter yields NULL, which the revision column rejects atomically.
+const nextRevision = (revision: SQLWrapper) =>
+  sql<number>`CASE WHEN ${revision} < ${Number.MAX_SAFE_INTEGER} THEN ${revision} + 1 END`;
+const nextIncarnation = nextRevision(sql`(SELECT revision FROM content_task_revision_floor)`);
 
 function entry(task: ContentTask, revision: number): typeof contentTasksTable.$inferInsert {
   return {
@@ -102,18 +108,25 @@ export function createContentTaskRepository(db: SqliteRemoteDatabase): ContentTa
       return row ? decode(row) : { state: 'missing' };
     },
     async insert(task) {
-      await db.insert(contentTasksTable).values(entry(task, 1)).run();
-      return { task, revision: 1 };
+      const row = await db
+        .insert(contentTasksTable)
+        .values({ ...entry(task, 1), revision: nextIncarnation })
+        .returning({ revision: contentTasksTable.revision })
+        .get();
+      return { task, revision: row.revision };
     },
     async update(task, expectedRevision) {
-      const revision = expectedRevision + 1;
       const rows = await db
         .update(contentTasksTable)
-        .set(entry(task, revision))
+        .set({
+          ...entry(task, expectedRevision),
+          revision: nextRevision(contentTasksTable.revision),
+        })
         .where(atRevision(task.id, expectedRevision))
-        .returning({ id: contentTasksTable.id })
+        .returning({ revision: contentTasksTable.revision })
         .all();
-      return rows.length ? { state: 'stored', task, revision } : { state: 'stale' };
+      const row = rows[0];
+      return row ? { state: 'stored', task, revision: row.revision } : { state: 'stale' };
     },
     async remove(id, expectedRevision) {
       const rows = await db
@@ -124,18 +137,17 @@ export function createContentTaskRepository(db: SqliteRemoteDatabase): ContentTa
       return rows.length ? 'removed' : 'stale';
     },
     async replaceAll(tasks) {
-      const rows = await db
-        .select({ id: contentTasksTable.id, revision: contentTasksTable.revision })
-        .from(contentTasksTable)
-        .all();
-      const revisions = new Map(rows.map(({ id, revision }) => [id, revision]));
-      const records = tasks.map((task) => ({ task, revision: (revisions.get(task.id) ?? 0) + 1 }));
+      // The deletion trigger folds current revisions into the historical floor in this transaction.
       await db.delete(contentTasksTable).run();
-      if (records.length)
-        await db
-          .insert(contentTasksTable)
-          .values(records.map(({ task, revision }) => entry(task, revision)))
-          .run();
+      if (!tasks.length) return [];
+
+      const [revision] = await db.get<[number | null]>(sql`SELECT ${nextIncarnation}`);
+      if (revision === null) throw new Error('No newer task revision is available');
+      const records = tasks.map((task) => ({ task, revision }));
+      await db
+        .insert(contentTasksTable)
+        .values(records.map(({ task }) => entry(task, revision)))
+        .run();
       return records;
     },
     count: () => db.$count(contentTasksTable),

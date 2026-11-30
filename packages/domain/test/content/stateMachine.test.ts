@@ -137,7 +137,7 @@ const commands = {
   reject: { type: 'reject', reason: ' Demasiado largo ' },
   schedule: { type: 'schedule', date: today, today, time: '23:59' },
   unschedule: { type: 'unschedule' },
-  publish: { type: 'publish', url: ' https://example.com/post#publicado ' },
+  publish: { type: 'publish', url: 'https://example.com/post#publicado' },
 } as const satisfies Record<TaskCommand['type'], TaskCommand>;
 
 const startingStatuses: Record<TaskCommand['type'], readonly TaskStatus[]> = {
@@ -339,6 +339,9 @@ it.each([
   'example.com',
   '',
   'https://a b',
+  ' https://example.com/',
+  'https://example.com/ ',
+  'https://127.1/',
   'https://example.com:65536',
   'https://[xyz]',
   'https://256.1.0.1',

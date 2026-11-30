@@ -294,19 +294,23 @@ it('reports duplicate ids, busy agents and unknown agents at their exact paths',
   });
 });
 
-it('round trips 200 tasks at the byte limit alongside a full kit', () => {
-  const review = {
+it('round trips 200 terminal tasks at the byte limit alongside a full kit', () => {
+  const rejected = {
     ...drafting,
-    status: 'review' as const,
-    history: [...drafting.history, { from: 'drafting' as const, to: 'review' as const, at: now }],
+    status: 'rejected' as const,
+    history: [
+      ...drafting.history,
+      { from: 'drafting' as const, to: 'review' as const, at: now },
+      { from: 'review' as const, to: 'rejected' as const, at: now },
+    ],
     outputs: Array.from({ length: 7 }, (_, i) => ({
       ...output,
       version: i + 1,
       content: { ...output.content, text: '' },
     })),
   };
-  let remaining = TASK_MAX_BYTES - taskByteSize(review);
-  const outputs = review.outputs.map((version) => {
+  let remaining = TASK_MAX_BYTES - taskByteSize(rejected);
+  const outputs = rejected.outputs.map((version) => {
     const emoji = Math.min(6000, Math.floor(remaining / 4));
     remaining -= emoji * 4;
     const ascii = Math.min(6000 - emoji, remaining);
@@ -316,7 +320,7 @@ it('round trips 200 tasks at the byte limit alongside a full kit', () => {
       content: { ...version.content, text: '🚲'.repeat(emoji) + 'a'.repeat(ascii) },
     };
   });
-  const task = { ...review, outputs };
+  const task = { ...rejected, outputs };
   expect(taskByteSize(task)).toBe(TASK_MAX_BYTES);
   const file = v2({
     brandKit: maximumKit(),

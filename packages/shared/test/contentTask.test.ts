@@ -5,6 +5,7 @@ import {
   contentTaskSchema,
   parseStoredTask,
   parseTaskInput,
+  publishRequestSchema,
   taskInputShapeSchema,
   taskPatchShapeSchema,
   parseDraftOutput,
@@ -139,4 +140,26 @@ it('requires revisions and strict bodies for every command and delete query', ()
     'invalid_priority',
   ])
     expect(issueSchema.safeParse({ path: [], code, message: 'Error' }).success).toBe(true);
+});
+
+it.each([
+  [null, true],
+  ['https://user@example.com./', true],
+  ['https://127.1/', false],
+  ['ftp://example.com/', false],
+  ['https://example.com/ ', false],
+] as const)('validates publication URL %j in the wire schemas', (url, accepted) => {
+  const task = createTask(
+    { ...input, title: 'Tarea', tags: [], platform: 'x', format: 'post', priority: 'med' },
+    {
+      id: '9cef38bc-4e56-4c55-a647-62327fb3f70c',
+      now: '2026-11-29T03:00:00.000Z',
+    },
+  );
+  const body = { url, expectedRevision: 1 };
+  expect(publishRequestSchema.safeParse(body).success).toBe(accepted);
+  expect(taskCommandSchemas.publish.safeParse(body).success).toBe(accepted);
+  expect(
+    contentTaskSchema.safeParse({ ...task, published: { at: task.updatedAt, url } }).success,
+  ).toBe(accepted);
 });
