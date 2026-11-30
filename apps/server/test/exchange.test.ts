@@ -1,5 +1,6 @@
 import {
   TASK_MAX_BYTES,
+  VERSION_RESERVE_BYTES,
   taskByteSize,
   BRAND_LIMITS,
   EMPTY_BRAND_KIT,
@@ -7,7 +8,7 @@ import {
   NETWORKS,
   NETWORK_FORMATS,
 } from '@ai-hq/domain';
-import type { BrandKit } from '@ai-hq/domain';
+import type { BrandKit, ContentTask } from '@ai-hq/domain';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   aiHqExportSchema,
@@ -15,6 +16,7 @@ import {
   errorResponseSchema,
   importResponseSchema,
   invalidResponseSchema,
+  taskEnvelopeSchema,
 } from '@ai-hq/shared';
 import { createApp } from '../src/app';
 import { createBrandKitRepository } from '../src/brandKit/repository';
@@ -282,6 +284,77 @@ it('exports both sections, preserves v1 tasks, and imports drafting tasks as blo
   expect(stale.status).toBe(409);
   expect(await stale.json()).toMatchObject({ error: 'stale_revision', current: { revision: 3 } });
 });
+
+it.each([
+  ['review', 6_191],
+  ['drafting', VERSION_RESERVE_BYTES],
+] as const)(
+  'imports %s tasks exactly at their reserve and rejects one byte more',
+  async (status, reserve) => {
+    const withViolationMessage = (message: string): ContentTask => ({
+      ...taskFixture(),
+      status,
+      assigneeId: 'copywriter',
+      history: [
+        { from: null, to: 'brief', at: exportedAt },
+        { from: 'brief', to: 'drafting', at: exportedAt },
+        { from: 'drafting', to: 'review', at: exportedAt },
+        ...(status === 'drafting'
+          ? [{ from: 'review', to: 'drafting', at: exportedAt } as const]
+          : []),
+      ],
+      outputs: [
+        {
+          version: 1,
+          agentId: 'copywriter',
+          source: 'simulated',
+          basedOn: null,
+          notes: [],
+          createdAt: exportedAt,
+          content: { kind: 'text', text: 'Borrador', aspectRatio: null, hashtags: [] },
+          violations: [{ rule: 'text_length', field: 'text', actual: 90, limit: 50, message }],
+        },
+      ],
+    });
+    const room = TASK_MAX_BYTES - reserve - taskByteSize(withViolationMessage(''));
+    const message = 'a'.repeat(room);
+    const task = withViolationMessage(message);
+    expect(taskByteSize(task)).toBe(TASK_MAX_BYTES - reserve);
+    const fitting = await sendImport(app, { contentTasks: [{ task }], brandKit: readyKit });
+    expect(fitting.status).toBe(200);
+    const before = await contentTasks.get(task.id);
+    expect(before.state).toBe('stored');
+
+    const oversized = await sendImport(app, {
+      contentTasks: [{ task: withViolationMessage(message + 'a') }],
+    });
+    expect(oversized.status).toBe(400);
+    expect(await oversized.json()).toMatchObject({
+      error: 'invalid_export',
+      issues: [{ path: ['sections', 'contentTasks', 0, 'task'], code: 'task_too_large' }],
+    });
+    expect(await contentTasks.get(task.id)).toEqual(before);
+
+    if (status === 'drafting' && before.state === 'stored') {
+      expect(before.task.blocked?.reason).toBe('imported');
+      const restored = await sendImport(app, { contentTasks: [{ task: before.task }] });
+      expect(restored.status).toBe(200);
+      const current = importResponseSchema.parse(await restored.json()).contentTasks![0]!;
+      const command = (path: string, expectedRevision: number) =>
+        app.request('/api/tasks/' + task.id + '/' + path, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ expectedRevision }),
+        });
+      const retry = await command('retry', current.revision);
+      expect(retry.status).toBe(200);
+      const { revision } = taskEnvelopeSchema.parse(await retry.json());
+      const produced = await command('produce', revision);
+      expect(produced.status).toBe(200);
+      expect(taskEnvelopeSchema.parse(await produced.json()).task.status).toBe('review');
+    }
+  },
+);
 
 it('rejects a stale tab write after two imports remove and restore its task', async () => {
   const task = taskFixture();

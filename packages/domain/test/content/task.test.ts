@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
-import { TASK_STATUSES } from '../../src/content/catalog';
+import {
+  TASK_LIMITS,
+  TASK_MAX_BYTES,
+  TASK_STATUSES,
+  VERSION_RESERVE_BYTES,
+} from '../../src/content/catalog';
 import {
   createTask,
   editTask,
@@ -8,6 +13,7 @@ import {
   validateStoredTask,
   validateTaskInput,
 } from '../../src/content/task';
+import { applyCommand } from '../../src/content/stateMachine';
 import { taskByteSize } from '../../src/content/text';
 import type { ContentTask, DraftVersion, TaskInput } from '../../src/content/types';
 
@@ -506,4 +512,70 @@ it('validates saved schedule times and publication links without reapplying toda
       published: { ...published.published, url: 'ftp://example.com' },
     })[0]?.path,
   ).toEqual(['published']);
+});
+
+function padStoredTask(task: ContentTask, bytes: number): ContentTask {
+  const [output, ...rest] = task.outputs;
+  const [violation] = output!.violations;
+  return {
+    ...task,
+    outputs: [
+      {
+        ...output!,
+        violations: [
+          { ...violation!, message: violation!.message + 'a'.repeat(bytes - taskByteSize(task)) },
+        ],
+      },
+      ...rest,
+    ],
+  };
+}
+
+it('reserves the exact worst-case rejection growth for imported review tasks', () => {
+  const task: ContentTask = {
+    ...review,
+    updatedAt: now.replace('.000', ''),
+    outputs: Array.from({ length: TASK_LIMITS.versions }, (_, i) => ({ ...draft, version: i + 1 })),
+    feedback: [{ id, kind: 'changes_requested', text: 'Otra idea', version: 1, at: now }],
+  };
+  const reject = { type: 'reject', reason: '\0'.repeat(TASK_LIMITS.note) } as const;
+  const context = { now, newId: () => id };
+  const rejected = applyCommand(task, reject, context);
+  if (!rejected.ok) throw new Error('Expected rejection to fit');
+  const edge = TASK_MAX_BYTES - (taskByteSize(rejected.task) - taskByteSize(task));
+  const fitting = padStoredTask(task, edge);
+  expect(validateStoredTask(fitting, { forImport: true })).toEqual([]);
+  const result = applyCommand(fitting, reject, context);
+  expect(result.ok && taskByteSize(result.task)).toBe(TASK_MAX_BYTES);
+  expect(applyCommand(fitting, { type: 'approve', confirmViolations: true }, context).ok).toBe(
+    true,
+  );
+
+  expect(validateStoredTask(padStoredTask(task, edge + 1), { forImport: true })).toMatchObject([
+    { path: [], code: 'task_too_large' },
+  ]);
+  expect(validateStoredTask(padStoredTask(task, TASK_MAX_BYTES))).toEqual([]);
+});
+
+it('requires the version and block reserve against the unblocked imported draft', () => {
+  const drafting: ContentTask = {
+    ...review,
+    status: 'drafting',
+    history: [...review.history, { from: 'review', to: 'drafting', at: now }],
+  };
+  const edge = TASK_MAX_BYTES - VERSION_RESERVE_BYTES;
+  const fitting = padStoredTask(drafting, edge);
+  for (const blocked of [null, { reason: 'imported', missing: [], at: now }] as const) {
+    expect(
+      validateStoredTask(
+        { ...fitting, blocked: blocked && { ...blocked, missing: [] } },
+        { forImport: true },
+      ),
+    ).toEqual([]);
+  }
+  const oversized = padStoredTask(drafting, edge + 1);
+  expect(validateStoredTask(oversized, { forImport: true })).toMatchObject([
+    { path: [], code: 'task_too_large' },
+  ]);
+  expect(validateStoredTask(oversized)).toEqual([]);
 });
