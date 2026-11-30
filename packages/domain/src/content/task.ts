@@ -1,7 +1,7 @@
 import { marketingTeam } from '../agents/seed';
 import { BRAND_LIMITS, NETWORK_FORMATS } from '../brand/catalog';
 import type { IssuePath, NetworkId } from '../brand/types';
-import { PRIORITIES, TASK_LIMITS as limits, TASK_STATUSES } from './catalog';
+import { PRIORITIES, TASK_LIMITS as limits, TASK_STATUSES, VERSION_RESERVE_BYTES } from './catalog';
 import { isRecord, validateDraftNotes, validatePlatformDraft } from './draft';
 import { taskByteSize } from './text';
 import type {
@@ -291,7 +291,22 @@ function checkStoredShape(value: Record<string, unknown>, invalid: ReportInvalid
   }
 }
 
-export function validateStoredTask(value: unknown): TaskIssue[] {
+// A worst-case rejection adds 6 JSON bytes per UTF-16 code unit in the reason, 119 bytes
+// for the feedback entry (UUID, timestamps, two-digit version and comma), 68 for the
+// history entry and status change, and up to 4 for normalizing updatedAt. Approval fits
+// in the same margin: it adds only the history entry, status and approvedVersion changes.
+const REVIEW_RESERVE_BYTES = limits.note * 6 + 119 + 68 + 4;
+
+function exceedsImportBudget(task: ContentTask, size: number): boolean {
+  if (task.status === 'review') return size + REVIEW_RESERVE_BYTES > limits.taskBytes;
+  if (task.status === 'drafting') {
+    // Import replaces the old block. The version reserve already includes the new block.
+    return taskByteSize({ ...task, blocked: null }) + VERSION_RESERVE_BYTES > limits.taskBytes;
+  }
+  return false;
+}
+
+export function validateStoredTask(value: unknown, { forImport = false } = {}): TaskIssue[] {
   if (!isRecord(value))
     return [{ path: [], code: 'invalid_type', message: 'La tarea debe ser un objeto.' }];
   const issues: TaskIssue[] = [];
@@ -321,7 +336,8 @@ export function validateStoredTask(value: unknown): TaskIssue[] {
   checkStoredDrafts(task, invalid, issues);
   checkStoredDecisions(task, invalid);
   checkStoredHistory(task, invalid);
-  if (taskByteSize(task) > limits.taskBytes) {
+  const size = taskByteSize(task);
+  if (size > limits.taskBytes || (forImport && exceedsImportBudget(task, size))) {
     issues.push({
       path: [],
       code: 'task_too_large',

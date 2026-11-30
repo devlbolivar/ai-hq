@@ -78,7 +78,7 @@ function parseTasks(input: unknown, issues: Issue[]) {
     const taskPath = [...path, 'task'];
     const add = (code: Issue['code'], tail: Issue['path'], message: string) =>
       issues.push({ code, path: [...taskPath, ...tail], message });
-    const parsed = parseStoredTask(entry.task);
+    const parsed = parseStoredTask(entry.task, { forImport: true });
     if (!parsed.ok) {
       for (const issue of parsed.issues) add(issue.code, issue.path, issue.message);
     }

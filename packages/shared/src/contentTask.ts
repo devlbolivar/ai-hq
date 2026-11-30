@@ -153,10 +153,13 @@ export const contentTaskSchema = taskInputShapeSchema.extend({
   updatedAt: text,
 });
 
-export function parseStoredTask(input: unknown) {
+export function parseStoredTask(
+  input: unknown,
+  options?: Parameters<typeof validateStoredTask>[1],
+) {
   const shape = contentTaskSchema.safeParse(input);
   if (!shape.success) return { ok: false as const, issues: shapeIssues(shape.error) };
-  const issues = domainIssues(validateStoredTask(shape.data));
+  const issues = domainIssues(validateStoredTask(shape.data, options));
   // Keep the original property order for lossless exports and byte accounting.
   return issues.length
     ? { ok: false as const, issues }
