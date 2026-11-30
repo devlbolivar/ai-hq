@@ -127,6 +127,35 @@ it('exercises the review, handoff, scheduling and publication endpoints', async 
   expect((await step(other, 'reject', 3, { reason: '' })).task.status).toBe('rejected');
 });
 
+it('checks revision before rejecting a non-canonical publication URL', async ({
+  onTestFinished,
+}) => {
+  const { close, create, request, step } = await setup();
+  onTestFinished(close);
+  const {
+    task: { id },
+  } = await create();
+  await step(id, 'assign', 1, { agentId: 'copywriter' });
+  await step(id, 'produce', 2);
+  const { revision } = await step(id, 'approve', 3, { confirmViolations: true });
+
+  const url = 'https://127.1/';
+  const stale = await request('/' + id + '/publish', 'POST', {
+    url,
+    expectedRevision: revision - 1,
+  });
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toMatchObject({ error: 'stale_revision', current: { revision } });
+
+  const invalid = await request('/' + id + '/publish', 'POST', { url, expectedRevision: revision });
+  expect(invalid.status).toBe(409);
+  expect(await invalid.json()).toMatchObject({ error: 'transition_rejected', code: 'invalid_url' });
+
+  const valid = 'https://user:pass@example.com./post';
+  const published = await step(id, 'publish', revision, { url: valid });
+  expect(published.task.published?.url).toBe(valid);
+});
+
 it('validates media type, UTF-8 byte limit and strict request bodies before reading a row', async ({
   onTestFinished,
 }) => {

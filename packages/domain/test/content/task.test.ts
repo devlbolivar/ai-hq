@@ -9,6 +9,7 @@ import {
   createTask,
   editTask,
   isCanonicalTask,
+  isPublicationUrl,
   normalizeTaskInput,
   validateStoredTask,
   validateTaskInput,
@@ -578,4 +579,31 @@ it('requires the version and block reserve against the unblocked imported draft'
     { path: [], code: 'task_too_large' },
   ]);
   expect(validateStoredTask(oversized)).toEqual([]);
+});
+
+const urlPrefix = 'https://example.com/';
+
+it.each([
+  ['http://example.com/', true],
+  ['https://example.com/path?q=a#b', true],
+  ['ftp://example.com/', false],
+  ['/posts/1', false],
+  ['https:///example.com/', false],
+  ['https://999.1/', false],
+  ['https://127.1/', false],
+  ['https://010.2.3.4/', false],
+  ['https://1.2.3.4/', true],
+  ['https://[2001:db8::1]:443/', true],
+  [urlPrefix.padEnd(TASK_LIMITS.url, 'a'), true],
+  [urlPrefix.padEnd(TASK_LIMITS.url + 1, 'a'), false],
+  [' https://example.com/', false],
+  ['https://example.com/a b', false],
+  ['https://example.com/a\u0085b', false],
+  ['https://example.com\\path', false],
+  ['https://user:pass@example.com/', true],
+  ['https://example.com:65536/', false],
+  ['https://example.com./', true],
+  ['https://%65xample.com/', true],
+] as const)('validates publication link %j as %s', (url, accepted) => {
+  expect(isPublicationUrl(url)).toBe(accepted);
 });
