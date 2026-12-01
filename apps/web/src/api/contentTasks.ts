@@ -131,16 +131,19 @@ async function write(path: string, init: RequestInit, ok: number): Promise<TaskM
 
 type Change = { readonly upsert: TaskEnvelope } | { readonly remove: string };
 
-/** Cancels in-flight reads, then writes the change, so an older GET cannot overwrite it. */
+/**
+ * Cancels in-flight reads, then writes the change, so an older GET cannot overwrite it. An upsert
+ * older than the cached revision (a delayed response, an old `stale.current`) is dropped (T079-07).
+ */
 async function applyToCache(client: QueryClient, change: Change): Promise<void> {
   await client.cancelQueries({ queryKey: TASKS_QUERY_KEY });
   client.setQueryData<TaskEnvelope[]>(TASKS_QUERY_KEY, (tasks = []) => {
     if ('remove' in change) return tasks.filter((e) => e.task.id !== change.remove);
     const { upsert } = change;
-    const exists = tasks.some((e) => e.task.id === upsert.task.id);
-    return exists
-      ? tasks.map((e) => (e.task.id === upsert.task.id ? upsert : e))
-      : [...tasks, upsert];
+    const cachedTask = tasks.find((e) => e.task.id === upsert.task.id);
+    if (!cachedTask) return [...tasks, upsert];
+    if (upsert.revision < cachedTask.revision) return tasks;
+    return tasks.map((e) => (e === cachedTask ? upsert : e));
   });
 }
 

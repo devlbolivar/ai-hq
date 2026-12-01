@@ -14,7 +14,7 @@ describe('openDatabase', () => {
   }) => {
     const { db, close } = openDatabase(':memory:');
     onTestFinished(close);
-    expect(await db.get(sql`PRAGMA user_version`)).toEqual([2]);
+    expect(await db.get(sql`PRAGMA user_version`)).toEqual([3]);
     expect(await db.select().from(brandKitTable).get()).toBeUndefined();
     const row = { id: 1, data: '{}', updatedAt: '2026-11-28T00:00:00Z' };
     await expect(db.insert(brandKitTable).values(row).run()).resolves.toEqual({ rows: [] });
@@ -37,15 +37,15 @@ describe('openDatabase', () => {
     try {
       const { db, close } = openDatabase(path);
       try {
-        expect(await db.get(sql`PRAGMA user_version`)).toEqual([2]);
+        expect(await db.get(sql`PRAGMA user_version`)).toEqual([3]);
       } finally {
         close();
       }
 
       const raw = new DatabaseSync(path);
-      raw.exec('PRAGMA user_version = 3');
+      raw.exec('PRAGMA user_version = 4');
       raw.close();
-      expect(() => openDatabase(path)).toThrow(/versión.*3/i);
+      expect(() => openDatabase(path)).toThrow(/versión.*4/i);
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -65,7 +65,7 @@ it('keeps the v1 kit when adding the task table and created_at index', async ({
   raw.close();
   const { db, close } = openDatabase(path);
   onTestFinished(close);
-  expect(await db.get(sql`PRAGMA user_version`)).toEqual([2]);
+  expect(await db.get(sql`PRAGMA user_version`)).toEqual([3]);
   expect(await db.get(sql`SELECT data FROM brand_kit`)).toEqual(['{}']);
   expect(
     (await db.values(sql`PRAGMA table_info(content_tasks)`)).map((column) => column[1]),

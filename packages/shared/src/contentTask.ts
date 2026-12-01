@@ -5,6 +5,7 @@ import {
   normalizeTaskInput,
   validateDraftOutput,
   validateStoredTask,
+  isPublicationUrl,
   validateTaskInput,
 } from '@ai-hq/domain';
 import type { ContentFormat, DraftIssue, TaskIssue } from '@ai-hq/domain';
@@ -14,6 +15,7 @@ import { issueSchema, networkIdSchema, shapeIssues } from './brandKit';
 const text = z.string();
 const textList = z.array(text);
 const optionalText = text.nullable();
+const publicationUrl = text.refine(isPublicationUrl).nullable();
 const status = z.enum(TASK_STATUSES);
 const ratio = z.enum(['9:16', '4:5', '1:1', '16:9']);
 const revision = z.int().min(1);
@@ -92,7 +94,9 @@ export const gateBlockReasonSchema = z.enum([
   'brand_kit_invalid',
 ]);
 
-export const contentTaskSchema = taskInputShapeSchema.extend({
+const publishedShape = z.strictObject({ at: text, url: optionalText });
+
+export const contentTaskShapeSchema = taskInputShapeSchema.extend({
   id: text,
   platform: networkIdSchema,
   format: z.enum(Object.keys(DRAFT_KIND) as ContentFormat[]),
@@ -147,16 +151,23 @@ export const contentTaskSchema = taskInputShapeSchema.extend({
     }),
   ),
   schedule: z.strictObject({ date: text, time: optionalText }).nullable(),
-  published: z.strictObject({ at: text, url: optionalText }).nullable(),
+  published: publishedShape.nullable(),
   history: z.array(z.strictObject({ from: status.nullable(), to: status, at: text })),
   createdAt: text,
   updatedAt: text,
 });
 
-export function parseStoredTask(input: unknown) {
-  const shape = contentTaskSchema.safeParse(input);
+export const contentTaskSchema = contentTaskShapeSchema.extend({
+  published: publishedShape.extend({ url: publicationUrl }).nullable(),
+});
+
+export function parseStoredTask(
+  input: unknown,
+  options?: Parameters<typeof validateStoredTask>[1],
+) {
+  const shape = contentTaskShapeSchema.safeParse(input);
   if (!shape.success) return { ok: false as const, issues: shapeIssues(shape.error) };
-  const issues = domainIssues(validateStoredTask(shape.data));
+  const issues = domainIssues(validateStoredTask(shape.data, options));
   // Keep the original property order for lossless exports and byte accounting.
   return issues.length
     ? { ok: false as const, issues }
@@ -177,7 +188,8 @@ export const handoffRequestSchema = command.extend({ toAgentId: text, note: text
 export const rejectRequestSchema = command.extend({ reason: text });
 export const scheduleRequestSchema = command.extend({ date: text, time: optionalText });
 export const unscheduleRequestSchema = command;
-export const publishRequestSchema = command.extend({ url: optionalText });
+export const publishRequestShapeSchema = command.extend({ url: optionalText });
+export const publishRequestSchema = publishRequestShapeSchema.extend({ url: publicationUrl });
 export const taskCommandSchemas = {
   assign: assignRequestSchema,
   produce: produceRequestSchema,

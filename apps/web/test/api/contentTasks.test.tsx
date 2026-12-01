@@ -299,3 +299,69 @@ describe('a task deleted elsewhere (T079-11)', () => {
     expect(cached(client)).toEqual([]);
   });
 });
+
+describe('the task cache never goes back a revision (T079-07)', () => {
+  const ahead = (client: ReturnType<typeof createQueryClient>) =>
+    client.setQueryData<TaskEnvelope[]>(TASKS_QUERY_KEY, (tasks = []) =>
+      tasks.map((e) => ({ ...e, revision: 3, task: { ...e.task, title: 'Revisión 3' } })),
+    );
+
+  it('drops a delayed write response older than the cached revision', async () => {
+    fakeTaskServer([makeTask('brief', { id: 't1' })]);
+    const { client, Wrapper } = wrapper();
+    await loaded(client, Wrapper);
+    const old = { ...cached(client)![0]!, revision: 2 };
+    server.use(http.post('/api/tasks/t1/assign', () => HttpResponse.json(old)));
+    ahead(client);
+    const { result } = renderHook(() => useTaskCommand('assign'), { wrapper: Wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({
+        taskId: 't1',
+        revision: 1,
+        body: { agentId: 'scriptwriter' },
+      });
+    });
+    expect(cached(client)?.[0]).toMatchObject({ revision: 3, task: { title: 'Revisión 3' } });
+  });
+
+  it('drops a stale_revision current older than the cached revision', async () => {
+    fakeTaskServer([makeTask('review', { id: 't1' })]);
+    const { client, Wrapper } = wrapper();
+    await loaded(client, Wrapper);
+    const current = { ...cached(client)![0]!, revision: 2 };
+    server.use(
+      http.post('/api/tasks/t1/approve', () =>
+        HttpResponse.json(
+          { error: 'stale_revision', current },
+          { status: 409 },
+        ),
+      ),
+    );
+    ahead(client);
+    const { result } = renderHook(() => useTaskCommand('approve'), { wrapper: Wrapper });
+    let outcome: TaskMutationResult | undefined;
+    await act(async () => {
+      outcome = await result.current.mutateAsync({
+        taskId: 't1',
+        revision: 1,
+        body: { confirmViolations: false },
+      });
+    });
+    expect(outcome).toMatchObject({ ok: false, kind: 'stale' });
+    expect(cached(client)?.[0]).toMatchObject({ revision: 3, task: { title: 'Revisión 3' } });
+  });
+
+  it('still applies a response with the same or a newer revision', async () => {
+    fakeTaskServer([makeTask('brief', { id: 't1' })]);
+    const { client, Wrapper } = wrapper();
+    await loaded(client, Wrapper);
+    const newer = { ...cached(client)![0]!, revision: 4 };
+    server.use(http.patch('/api/tasks/t1', () => HttpResponse.json(newer)));
+    ahead(client);
+    const { result } = renderHook(usePatchTask, { wrapper: Wrapper });
+    await act(async () => {
+      await result.current.mutateAsync({ taskId: 't1', revision: 3, patch: { title: 'x' } });
+    });
+    expect(cached(client)?.[0]?.revision).toBe(4);
+  });
+});

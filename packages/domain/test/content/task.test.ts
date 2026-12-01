@@ -1,13 +1,20 @@
 import { expect, it } from 'vitest';
-import { TASK_STATUSES } from '../../src/content/catalog';
+import {
+  TASK_LIMITS,
+  TASK_MAX_BYTES,
+  TASK_STATUSES,
+  VERSION_RESERVE_BYTES,
+} from '../../src/content/catalog';
 import {
   createTask,
   editTask,
   isCanonicalTask,
+  isPublicationUrl,
   normalizeTaskInput,
   validateStoredTask,
   validateTaskInput,
 } from '../../src/content/task';
+import { applyCommand } from '../../src/content/stateMachine';
 import { taskByteSize } from '../../src/content/text';
 import type { ContentTask, DraftVersion, TaskInput } from '../../src/content/types';
 
@@ -506,4 +513,97 @@ it('validates saved schedule times and publication links without reapplying toda
       published: { ...published.published, url: 'ftp://example.com' },
     })[0]?.path,
   ).toEqual(['published']);
+});
+
+function padStoredTask(task: ContentTask, bytes: number): ContentTask {
+  const [output, ...rest] = task.outputs;
+  const [violation] = output!.violations;
+  return {
+    ...task,
+    outputs: [
+      {
+        ...output!,
+        violations: [
+          { ...violation!, message: violation!.message + 'a'.repeat(bytes - taskByteSize(task)) },
+        ],
+      },
+      ...rest,
+    ],
+  };
+}
+
+it('reserves the exact worst-case rejection growth for imported review tasks', () => {
+  const task: ContentTask = {
+    ...review,
+    updatedAt: now.replace('.000', ''),
+    outputs: Array.from({ length: TASK_LIMITS.versions }, (_, i) => ({ ...draft, version: i + 1 })),
+    feedback: [{ id, kind: 'changes_requested', text: 'Otra idea', version: 1, at: now }],
+  };
+  const reject = { type: 'reject', reason: '\0'.repeat(TASK_LIMITS.note) } as const;
+  const context = { now, newId: () => id };
+  const rejected = applyCommand(task, reject, context);
+  if (!rejected.ok) throw new Error('Expected rejection to fit');
+  const edge = TASK_MAX_BYTES - (taskByteSize(rejected.task) - taskByteSize(task));
+  const fitting = padStoredTask(task, edge);
+  expect(validateStoredTask(fitting, { forImport: true })).toEqual([]);
+  const result = applyCommand(fitting, reject, context);
+  expect(result.ok && taskByteSize(result.task)).toBe(TASK_MAX_BYTES);
+  expect(applyCommand(fitting, { type: 'approve', confirmViolations: true }, context).ok).toBe(
+    true,
+  );
+
+  expect(validateStoredTask(padStoredTask(task, edge + 1), { forImport: true })).toMatchObject([
+    { path: [], code: 'task_too_large' },
+  ]);
+  expect(validateStoredTask(padStoredTask(task, TASK_MAX_BYTES))).toEqual([]);
+});
+
+it('requires the version and block reserve against the unblocked imported draft', () => {
+  const drafting: ContentTask = {
+    ...review,
+    status: 'drafting',
+    history: [...review.history, { from: 'review', to: 'drafting', at: now }],
+  };
+  const edge = TASK_MAX_BYTES - VERSION_RESERVE_BYTES;
+  const fitting = padStoredTask(drafting, edge);
+  for (const blocked of [null, { reason: 'imported', missing: [], at: now }] as const) {
+    expect(
+      validateStoredTask(
+        { ...fitting, blocked: blocked && { ...blocked, missing: [] } },
+        { forImport: true },
+      ),
+    ).toEqual([]);
+  }
+  const oversized = padStoredTask(drafting, edge + 1);
+  expect(validateStoredTask(oversized, { forImport: true })).toMatchObject([
+    { path: [], code: 'task_too_large' },
+  ]);
+  expect(validateStoredTask(oversized)).toEqual([]);
+});
+
+const urlPrefix = 'https://example.com/';
+
+it.each([
+  ['http://example.com/', true],
+  ['https://example.com/path?q=a#b', true],
+  ['ftp://example.com/', false],
+  ['/posts/1', false],
+  ['https:///example.com/', false],
+  ['https://999.1/', false],
+  ['https://127.1/', false],
+  ['https://010.2.3.4/', false],
+  ['https://1.2.3.4/', true],
+  ['https://[2001:db8::1]:443/', true],
+  [urlPrefix.padEnd(TASK_LIMITS.url, 'a'), true],
+  [urlPrefix.padEnd(TASK_LIMITS.url + 1, 'a'), false],
+  [' https://example.com/', false],
+  ['https://example.com/a b', false],
+  ['https://example.com/a\u0085b', false],
+  ['https://example.com\\path', false],
+  ['https://user:pass@example.com/', true],
+  ['https://example.com:65536/', false],
+  ['https://example.com./', true],
+  ['https://%65xample.com/', true],
+] as const)('validates publication link %j as %s', (url, accepted) => {
+  expect(isPublicationUrl(url)).toBe(accepted);
 });

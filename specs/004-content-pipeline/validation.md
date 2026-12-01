@@ -73,6 +73,15 @@ Registrados el 2026-11-29 sobre la rama `004-content-pipeline` (Node 26.13.1, ma
 | `pnpm e2e --workers=3` | ✅ 93 tests en 5,0 min (`chromium` → `brand-kit` → `content` → `perf`) |
 | Perf aislado (`--project=perf --no-deps`) | ✅ pan/zoom/hover 60–61 fps; 6 agentes caminando 60–61 fps; tablero abierto con 200 tareas y 6 agentes caminando 60–61 fps (10 muestras de 1 s) |
 
+Re-ejecutados el 2026-11-30 sobre `004-amendments` tras las enmiendas y el endurecimiento:
+
+| Comando | Resultado |
+| ------- | --------- |
+| `pnpm lint` · `pnpm typecheck` | ✅ sin errores |
+| `pnpm test:coverage` (mismas suites que `pnpm test`) | ✅ 124 archivos, 1805 tests; líneas: `packages/domain/src/content` 100 %, `packages/shared/src` 100 %, `apps/server/src/content` 100 %, `db` 95,3 %, `exchange` 100 % (global 99,7 %) |
+| `pnpm e2e --workers=3` | ✅ 93 tests en 4,8 min |
+| Perf aislado | ✅ pan/zoom/hover 60–61 fps; 6 agentes 60–61 fps; tablero + 200 tareas 60–61 fps |
+
 Cobertura automática de los criterios: SC-002 (8 × 10 pares no válidos en el dominio y por HTTP),
 SC-003 (batería de reglas por red y formato en el dominio), SC-004 (ida y vuelta de 200 tareas al
 máximo en shared y servidor; recarga en e2e), SC-005 (sin copiar/exportar fuera de aprobada en
@@ -82,22 +91,31 @@ SC-008 (e2e: una tarjeta sobre cada uno de los 6 agentes, con la oficina en paus
 
 ## Desviaciones y decisiones pendientes
 
-- **Pendiente del usuario (T079-01)**: el import restaura tareas aprobadas, programadas o publicadas
-  tal como estaban en el archivo. El plan lo justifica (Constitution Check, principio III: restaurar
-  es una acción explícita del usuario con confirmación por secciones), pero la revisión final lo
-  marca como riesgo. Opciones: aceptarlo así, o importar esas tareas de vuelta en «En revisión».
-- **Pendiente del usuario (T079-06)**: «Exportar JSON» incluye borradores sin aprobar, porque FR-040
-  pide todas las tareas con sus versiones. FR-033/SC-005 hablan de copiar y exportar contenido; se
-  propone aclarar en la spec que el respaldo JSON queda exceptuado.
-- **Propuesta de redacción de SC-004** (sin aplicar, necesita aprobación): «… se recupera idéntico
-  tras recargar, reiniciar el servidor y exportar e importar, salvo el bloqueo de FR-041 en las
-  tareas que estaban en Redactando».
-- Riesgos bajos registrados, sin arreglar: T079-02 (dos imports que quitan y restauran el mismo id
-  pueden reutilizar su revisión), T079-04 (un archivo manipulado con una tarea ya al límite de
-  tamaño se importa y luego no se puede aprobar), T079-07 (una respuesta de escritura muy retrasada
-  puede devolver la caché una revisión atrás hasta la siguiente lectura), T079-10 (el borrador
-  simulado solo declara el feedback en sus notas, por diseño de FR-015), T079-12 (la web y el
-  dominio validan distinto URLs raras como `https://999.1/`).
+- **Decidido el 2026-11-30 (T079-01)**: el import restaura tareas aprobadas, programadas o
+  publicadas tal como estaban en el archivo; restaurar una copia propia es una acción explícita del
+  usuario con confirmación por secciones (plan.md, Constitution Check, III). Anotado en FR-040.
+- **Decidido el 2026-11-30 (T079-06)**: «Exportar JSON» es una copia de seguridad privada con todas
+  las versiones y queda exceptuada de FR-033/SC-005, que se refieren a «Copiar» y «Exportar .md/.txt»
+  (solo la versión aprobada). No es exportación pública según la constitución III; no se enmienda.
+- **Decidido el 2026-11-30 (SC-004)**: «… se recupera idéntico tras recargar la página, tras
+  reiniciar el servidor y tras exportar e importar, salvo el bloqueo de FR-041 en las tareas que
+  estaban en Redactando». Aplicado en spec.md.
+- Riesgos bajos de T079, resueltos el 2026-11-30 en la rama `004-amendments` (TDD):
+  - T079-02 (Codex): las revisiones son monótonas y no se reutilizan. Migración `user_version 3` con
+    la tabla de una fila `content_task_revision_floor` y un disparador al borrar (data-model.md,
+    "Persistencia"). Desviación del plan, aceptada: un valor derivado del reloj o del máximo de la
+    tabla no basta (con el tablero vacío se pierde el máximo; el reloj puede repetirse o retroceder).
+  - T079-04 (Codex): el import exige el margen de las acciones que quedan (en revisión, 6 191 bytes
+    para aprobar o rechazar; en Redactando, `VERSION_RESERVE_BYTES` sin el bloqueo previo). Las filas
+    ya guardadas se leen con el máximo original (data-model.md, "Tamaños").
+  - T079-07 (Claude): la caché de tareas descarta una respuesta de escritura o un `stale.current` con
+    una revisión menor que la que ya tiene.
+  - T079-12 (Codex + Claude): un único predicado `isPublicationUrl` en `@ai-hq/domain` (http/https
+    absoluta, ≤ 2048, aceptada por `new URL`, hosts numéricos solo como IPv4 canónica); lo usan
+    shared, el servidor y `PublishDialog`. El servidor ya no recorta el link de `publish`: uno con
+    espacios alrededor se rechaza (la web ya lo recortaba).
+  - Sigue abierto, por diseño: T079-10 (el borrador simulado solo declara el feedback en sus notas,
+    FR-015); desaparece con la IA real de la 005.
 - En pantallas de 1280 px el tablero muestra unas 3 columnas a la vez y se desplaza en horizontal:
   arrastrar entre columnas lejanas obliga a desplazar; «Mover…» es la alternativa (FR-032).
 - `pnpm install --offline` termina con `ERR_PNPM_IGNORED_BUILDS` (script de esbuild, pnpm 12); los

@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Context, MiddlewareHandler } from 'hono';
 import {
   deleteTaskQuerySchema,
+  publishRequestShapeSchema,
   shapeIssues,
   taskCommandSchemas,
   taskPatchShapeSchema,
@@ -107,7 +108,8 @@ export function contentRoutes(
   command('reject', taskCommandSchemas.reject, (fields) => ({ type: 'reject', ...fields }));
   command('schedule', taskCommandSchemas.schedule, (fields) => ({ type: 'schedule', ...fields }));
   command('unschedule', taskCommandSchemas.unschedule, () => ({ type: 'unschedule' }));
-  command('publish', taskCommandSchemas.publish, (fields) => ({ type: 'publish', ...fields }));
+  // The command validates the link after checking the task revision and status.
+  command('publish', publishRequestShapeSchema, (fields) => ({ type: 'publish', ...fields }));
 
   return routes;
 }

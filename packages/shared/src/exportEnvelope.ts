@@ -7,7 +7,7 @@ import {
   unknownKeyIssue,
 } from './brandKit';
 import type { Issue } from './brandKit';
-import { contentTaskSchema, parseStoredTask } from './contentTask';
+import { contentTaskSchema, contentTaskShapeSchema, parseStoredTask } from './contentTask';
 
 export const EXPORT_FORMAT = 'ai-hq-export';
 export const EXPORT_VERSION = 2;
@@ -78,11 +78,11 @@ function parseTasks(input: unknown, issues: Issue[]) {
     const taskPath = [...path, 'task'];
     const add = (code: Issue['code'], tail: Issue['path'], message: string) =>
       issues.push({ code, path: [...taskPath, ...tail], message });
-    const parsed = parseStoredTask(entry.task);
+    const parsed = parseStoredTask(entry.task, { forImport: true });
     if (!parsed.ok) {
       for (const issue of parsed.issues) add(issue.code, issue.path, issue.message);
     }
-    const shapedTask = parsed.ok ? parsed.task : contentTaskSchema.safeParse(entry.task).data;
+    const shapedTask = parsed.ok ? parsed.task : contentTaskShapeSchema.safeParse(entry.task).data;
     if (!shapedTask) continue;
     const { id, assigneeId, status, outputs, handoffs } = shapedTask;
     if (ids.has(id)) add('duplicate_id', ['id'], 'El identificador está repetido.');

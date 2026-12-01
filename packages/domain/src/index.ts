@@ -87,6 +87,7 @@ export {
   createTask,
   editTask,
   isCanonicalTask,
+  isPublicationUrl,
   normalizeTaskInput,
   validateStoredTask,
   validateTaskInput,
